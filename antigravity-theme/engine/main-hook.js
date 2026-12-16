@@ -11,25 +11,33 @@ const REALESRGAN_BIN = process.platform === 'win32' ? 'realesrgan-ncnn-vulkan.ex
 
 function resolveRealEsrgan(cfg, themeRoot) {
   const candidates = [];
-  if (cfg && typeof cfg.realesrganDir === 'string' && cfg.realesrganDir.trim()) {
-    candidates.push(cfg.realesrganDir.trim());
-  }
-  const envDir = process.env.DREAM_STUDIO_REALESRGAN_DIR || process.env.REALESRGAN_DIR;
-  if (envDir && envDir.trim()) candidates.push(envDir.trim());
+  const pushClean = (val, resolveRel = false) => {
+    if (typeof val !== 'string') return;
+    const stripped = val.trim().replace(/^["']+|["']+$/g, '');
+    if (!stripped) return;
+    candidates.push(resolveRel && themeRoot && !path.isAbsolute(stripped) ? path.resolve(themeRoot, stripped) : stripped);
+  };
+  if (cfg) pushClean(cfg.realesrganDir, true);
+  pushClean(process.env.DREAM_STUDIO_REALESRGAN_DIR);
+  pushClean(process.env.REALESRGAN_DIR);
   if (themeRoot) {
     candidates.push(path.join(themeRoot, 'tools', 'realesrgan'));
     candidates.push(path.join(path.dirname(themeRoot), 'tools', 'realesrgan'));
   }
   const pathEnv = process.env.PATH || process.env.Path || '';
   for (const seg of pathEnv.split(path.delimiter)) {
-    if (seg && seg.trim()) candidates.push(seg.trim());
+    pushClean(seg);
   }
   for (const dir of candidates) {
     const exe = path.basename(dir).toLowerCase() === REALESRGAN_BIN.toLowerCase()
       ? dir
       : path.join(dir, REALESRGAN_BIN);
-    if (fs.existsSync(exe)) {
-      return { exe, cwd: path.dirname(exe) };
+    try {
+      if (fs.existsSync(exe) && fs.statSync(exe).isFile()) {
+        return { exe, cwd: path.dirname(exe) };
+      }
+    } catch {
+      // Ignore inaccessible path entries
     }
   }
   return null;
@@ -579,22 +587,27 @@ function initThemeHook({ themeRoot, shimDir }) {
       ...(raw && typeof raw === 'object' ? raw : {}),
       titlesPath: typeof raw?.titlesPath === 'string' ? raw.titlesPath : DEFAULT_CONFIG.titlesPath,
       realesrganDir: typeof raw?.realesrganDir === 'string' ? raw.realesrganDir : DEFAULT_CONFIG.realesrganDir,
-      overrides: raw && typeof raw.overrides === 'object' && raw.overrides !== null ? raw.overrides : {},
-      galleryRoots: Array.isArray(raw?.galleryRoots) ? raw.galleryRoots : DEFAULT_CONFIG.galleryRoots,
+      overrides: raw && typeof raw.overrides === 'object' && raw.overrides !== null && !Array.isArray(raw.overrides)
+        ? raw.overrides
+        : {},
+      galleryRoots: Array.isArray(raw?.galleryRoots) ? raw.galleryRoots : [...DEFAULT_CONFIG.galleryRoots],
     };
   }
 
   function saveConfig(next) {
     const cur = loadConfig();
+    const patch = next && typeof next === 'object' ? next : {};
     const merged = {
       schemaVersion: 1,
-      enabled: Boolean(next.enabled),
-      activePreset: String(next.activePreset || cur.activePreset || DEFAULT_CONFIG.activePreset),
-      showCornerTrigger: next.showCornerTrigger !== false,
-      titlesPath: typeof next.titlesPath === 'string' ? next.titlesPath : cur.titlesPath,
-      galleryRoots: Array.isArray(next.galleryRoots) ? next.galleryRoots : cur.galleryRoots,
-      realesrganDir: typeof next.realesrganDir === 'string' ? next.realesrganDir : cur.realesrganDir,
-      overrides: next.overrides && typeof next.overrides === 'object' ? next.overrides : {},
+      enabled: typeof patch.enabled === 'boolean' ? patch.enabled : cur.enabled,
+      activePreset: String(patch.activePreset || cur.activePreset || DEFAULT_CONFIG.activePreset),
+      showCornerTrigger: typeof patch.showCornerTrigger === 'boolean' ? patch.showCornerTrigger : cur.showCornerTrigger !== false,
+      titlesPath: typeof patch.titlesPath === 'string' ? patch.titlesPath : cur.titlesPath,
+      galleryRoots: Array.isArray(patch.galleryRoots) ? patch.galleryRoots : cur.galleryRoots,
+      realesrganDir: typeof patch.realesrganDir === 'string' ? patch.realesrganDir : cur.realesrganDir,
+      overrides: patch.overrides && typeof patch.overrides === 'object' && !Array.isArray(patch.overrides)
+        ? patch.overrides
+        : cur.overrides,
     };
     lastInternalConfigWriteAt = Date.now();
     writeJsonAtomic(configPath, merged);
@@ -641,8 +654,8 @@ function initThemeHook({ themeRoot, shimDir }) {
       });
     }
     result.sort((a, b) => {
-      if (a.id === 'nocturne-crimson-gold') return -1;
-      if (b.id === 'nocturne-crimson-gold') return 1;
+      if (a.id === 'xiaoke-nocturne-4k-v1') return -1;
+      if (b.id === 'xiaoke-nocturne-4k-v1') return 1;
       return a.name.localeCompare(b.name, 'zh-CN');
     });
     return result;
@@ -971,7 +984,12 @@ body[data-agy-dream="active"] .theme-light {
     const first = (cfg.galleryRoots || [])[0];
     if (!first) return null;
     const parent = path.dirname(first);
-    return path.basename(parent).toLowerCase() === 'library' && fs.existsSync(parent) ? parent : null;
+    if (path.basename(parent).toLowerCase() !== 'library' || !fs.existsSync(parent)) return null;
+    // Only sync Lookbook index/thumbs if the folder is already a Lookbook-managed library (.index.js or .thumbs/)
+    const isManaged =
+      fs.existsSync(path.join(parent, '.index.js')) ||
+      fs.existsSync(path.join(parent, '.thumbs'));
+    return isManaged ? parent : null;
   }
 
   function fitThumbDims(w, h, maxW, maxH) {

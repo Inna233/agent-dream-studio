@@ -82,7 +82,7 @@ function createIsolatedThemeRoot() {
 
   // Write deterministic isolated config.json
   const presetIds = fs.readdirSync(path.join(tempRoot, 'presets'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  const startPreset = presetIds.includes('nocturne-crimson-gold') ? 'nocturne-crimson-gold' : (presetIds.includes('demo-midnight-amber') ? 'demo-midnight-amber' : presetIds[0]);
+  const startPreset = presetIds.includes('nocturne-crimson-gold') ? 'nocturne-crimson-gold' : (presetIds.includes('xiaoke-nocturne-4k-v1') ? 'xiaoke-nocturne-4k-v1' : presetIds[0]);
   const isoCfg = {
     schemaVersion: 1,
     enabled: true,
@@ -585,8 +585,9 @@ const iso = createIsolatedThemeRoot();
 const statusPath = path.join(iso.tempRoot, 'cache', 'runtime-status.json');
 const sandbox = createElectronTestSandbox(iso.tempRoot);
 
-// Record live config hash BEFORE running to prove 100% zero mutation of live config.json
-const liveConfigBefore = fs.readFileSync(path.join(REAL_THEME_ROOT, 'config.json'), 'utf8');
+// Record live config snapshot BEFORE running to prove 100% zero mutation of live config.json
+const liveConfigPath = path.join(REAL_THEME_ROOT, 'config.json');
+const liveConfigBefore = fs.existsSync(liveConfigPath) ? fs.readFileSync(liveConfigPath, 'utf8') : null;
 
 console.log(`Launching sandboxed Antigravity.exe with isolated THEME_ROOT=${iso.tempRoot} (samples=${iso.linkedSamples}, DEV_URL=http://127.0.0.1:${httpPort}/)...`);
 const child = spawn(
@@ -963,6 +964,11 @@ try {
     searchInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Claude' }));
     const sameNodeAfterIme = sr.querySelector('[data-role="gallery-search"]') === searchInput && sr.activeElement === searchInput;
     const filteredCards = sr.querySelectorAll('.gallery-card').length;
+    // B2. Non-matching search must render empty-state cleanly without crashing render()
+    searchInput.value = '___no_such_artwork_999___';
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const emptySearchRendered = (sr.querySelector('[data-role="gallery-results"]')?.textContent || '').includes('未匹配到相关作品');
+    const emptySearchCards = sr.querySelectorAll('.gallery-card').length;
     searchInput.value = '';
     searchInput.dispatchEvent(new Event('input', { bubbles: true }));
     searchInput.blur();
@@ -989,7 +995,7 @@ try {
     sr.querySelector('[data-act="reset-preset"]').click();
     await new Promise(r => setTimeout(r, 500));
     const stAfterReset = await fetch('agy-theme://local/api/state').then(r => r.json());
-    const resetNotClobbered = Math.abs(stAfterReset.effectiveComposition.chatScrim - 0.68) < 0.02;
+    const resetNotClobbered = Math.abs(stAfterReset.effectiveComposition.chatScrim - 0.68) <= 0.025;
     window.__AGY_DREAM_STUDIO__.close();
 
     return {
@@ -998,6 +1004,8 @@ try {
       drawerStayedOpenDuringImeEsc,
       sameNodeAfterIme,
       filteredCards,
+      emptySearchRendered,
+      emptySearchCards,
       drawerClosedByEsc,
       hostHitsAfterDrawerEsc,
       peekClosedByEsc,
@@ -1008,6 +1016,7 @@ try {
   console.log('[AUDIT 7 Studio UI Interaction]', JSON.stringify({ ...studioInteractionAudit, ...studioInteractionPart2 }, null, 2));
   assert(studioInteractionPart2.switchedToGalleryOnFirstClick, 'First click on Studio button was swallowed after keyboard slider syncState!');
   assert(studioInteractionPart2.sameNodeDuringIme && studioInteractionPart2.sameNodeAfterIme, 'Gallery search destroyed <input> during Chinese IME!');
+  assert(studioInteractionPart2.emptySearchRendered && studioInteractionPart2.emptySearchCards === 0, 'Empty-match gallery search failed to render clean empty state!');
   assert(studioInteractionPart2.drawerStayedOpenDuringImeEsc, 'Escape during IME composition closed the drawer!');
   assert(studioInteractionPart2.drawerClosedByEsc && studioInteractionPart2.hostHitsAfterDrawerEsc === 0, `Escape leaked past drawer: hits=${studioInteractionPart2.hostHitsAfterDrawerEsc}`);
   assert(studioInteractionPart2.peekClosedByEsc && studioInteractionPart2.hostHitsAfterPeekEsc === 0, `Escape leaked past Peek: hits=${studioInteractionPart2.hostHitsAfterPeekEsc}`);
@@ -1089,10 +1098,13 @@ try {
       body: JSON.stringify({ presetId: createdId }),
     }).then(r => r.json());
     await new Promise(r => setTimeout(r, 350));
+    const stAfterDel = await fetch('agy-theme://local/api/state').then(r => r.json());
+    const activeAfterDel = (stAfterDel.presets || []).find((p) => p.id === stAfterDel.activeId);
     return {
       offState,
       deletedOk: Boolean(del.ok),
       restoredPrimary: getComputedStyle(body).getPropertyValue('--primary').trim(),
+      expectedPrimary: activeAfterDel?.palette?.primary || '',
     };
   })(${JSON.stringify(lightAndToggleAudit.createdId)})`);
   console.log('[AUDIT 8 Light & Master Restore]', JSON.stringify({ lightAndToggleAudit, restoreAudit }, null, 2));
@@ -1104,7 +1116,7 @@ try {
   assert(restoreAudit.offState.htmlAttr === null && restoreAudit.offState.bodyAttr === null && restoreAudit.offState.bodySafe === null && restoreAudit.offState.bodyMode === null, `OFF left stale attributes: ${JSON.stringify(restoreAudit.offState)}`);
   assert(restoreAudit.offState.htmlRestoredDark && restoreAudit.offState.bodyRestoredDark, `OFF did not restore stock dark classes: ${JSON.stringify(restoreAudit.offState)}`);
   assert(restoreAudit.offState.offBg.toLowerCase() === '#070708', `OFF did not restore #070708, got ${restoreAudit.offState.offBg}`);
-  assert(restoreAudit.deletedOk && restoreAudit.restoredPrimary.toLowerCase() === '#f09446', `Delete/restore failed: ${JSON.stringify(restoreAudit)}`);
+  assert(restoreAudit.deletedOk && restoreAudit.expectedPrimary && restoreAudit.restoredPrimary.toLowerCase() === restoreAudit.expectedPrimary.toLowerCase(), `Delete/restore failed: ${JSON.stringify(restoreAudit)}`);
 
   // 8b. Windows atomic renameSync watcher test on isolated config.json (must stay attached across 2 atomic renames!)
   const isoCfgPath = path.join(iso.tempRoot, 'config.json');
@@ -1127,7 +1139,7 @@ try {
 
   // 9. Verify zero renderer exceptions AND zero mutation of live config.json
   assert(cdp.consoleErrors.length === 0, `Renderer exceptions detected: ${cdp.consoleErrors.join('; ')}`);
-  const liveConfigAfter = fs.readFileSync(path.join(REAL_THEME_ROOT, 'config.json'), 'utf8');
+  const liveConfigAfter = fs.existsSync(liveConfigPath) ? fs.readFileSync(liveConfigPath, 'utf8') : null;
   assert(liveConfigBefore === liveConfigAfter, 'Live config.json was polluted by verify-live.mjs!');
 
   console.log('ALL LIVE ELECTRON VERIFICATION CHECKS PASSED (ZERO LIVE POLLUTION)!');

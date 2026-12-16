@@ -33,6 +33,7 @@
     tab: 'tune', // 'tune' | 'gallery'
     galleryLoaded: false,
     galleryLoading: false,
+    galleryError: '',
     galleryItems: [],
     galleryCategory: 'all', // 'all' | 'wallpapers' | 'portraits'
     galleryGroup: 'all',
@@ -373,16 +374,19 @@
     if ((!force && state.galleryLoaded) || state.galleryLoading) return;
     const silent = state.galleryLoaded && state.galleryItems.length > 0;
     state.galleryLoading = !silent;
+    state.galleryError = '';
     if (!silent) render();
     try {
       const data = await apiGet('/api/gallery');
       state.galleryItems = Array.isArray(data.items) ? data.items : [];
       state.galleryLoaded = true;
+      state.galleryError = '';
       if (state.selectedGalleryItem && !state.galleryItems.some((i) => i.id === state.selectedGalleryItem.id)) {
         state.selectedGalleryItem = null;
       }
     } catch (err) {
-      showToast(`画廊读取失败: ${err.message}`);
+      state.galleryError = err?.message || '画廊读取失败';
+      showToast(`画廊读取失败: ${state.galleryError}`);
     } finally {
       state.galleryLoading = false;
       if (isUserInteracting()) {
@@ -1190,17 +1194,31 @@
   }
 
   function renderGalleryResultsHtml() {
-    if (state.galleryLoading) {
-      return `<div style="color:var(--st-muted);font-size:12px;padding:12px 0;">正在加载本地图库...</div>`;
-    }
-    const filteredGallery = getFilteredGallery();
-    if (filteredGallery.length === 0) {
-      const hint = state.gallery.length === 0
-        ? '未配置本地图库目录（可在 config.json 中添加 galleryRoots，或直接点击上方「导入本地图」）'
-        : '未匹配到相关作品';
-      return `<div style="color:var(--st-muted);font-size:12px;padding:16px 8px;text-align:center;line-height:1.6;">${hint}</div>`;
-    }
-    return `
+    try {
+      if (state.galleryLoading) {
+        return `<div style="color:var(--st-muted);font-size:12px;padding:12px 0;">正在加载本地图库...</div>`;
+      }
+      const allItems = Array.isArray(state.galleryItems) ? state.galleryItems : [];
+      const filteredGallery = getFilteredGallery();
+      if (filteredGallery.length === 0) {
+        if (state.galleryError) {
+          return `<div style="color:var(--st-muted);font-size:12px;padding:16px 8px;text-align:center;line-height:1.6;">
+            <div>画廊读取失败：${escapeHtml(state.galleryError)}</div>
+            <div style="margin-top:10px;"><button class="btn" data-act="tab-gallery">重新加载</button></div>
+          </div>`;
+        }
+        if (!state.galleryLoaded) {
+          return `<div style="color:var(--st-muted);font-size:12px;padding:12px 0;">正在加载本地图库...</div>`;
+        }
+        if (allItems.length === 0) {
+          return `<div style="color:var(--st-muted);font-size:12px;padding:18px 8px;text-align:center;line-height:1.6;">
+            <div>未配置本地图库目录（可在 config.json 中添加 galleryRoots）</div>
+            <div style="margin-top:10px;"><button class="btn primary" data-act="import-file">导入本地图生成主题</button></div>
+          </div>`;
+        }
+        return `<div style="color:var(--st-muted);font-size:12px;padding:16px 8px;text-align:center;">未匹配到相关作品</div>`;
+      }
+      return `
       <div class="gallery-grid">
         ${filteredGallery.map((item) => {
           const isPort = item.orientation === 'portrait' || item.category === 'portraits';
@@ -1220,6 +1238,10 @@
           </button>`;
         }).join('')}
       </div>`;
+    } catch (err) {
+      console.error('[agy-dream-studio] renderGalleryResultsHtml failed:', err);
+      return `<div style="color:var(--st-muted);font-size:12px;padding:16px 8px;text-align:center;">图库渲染异常，请切换标签页重试</div>`;
+    }
   }
 
   function updateGalleryResultsOnly() {
@@ -1232,6 +1254,27 @@
   }
 
   function render() {
+    try {
+      renderInner();
+    } catch (err) {
+      console.error('[agy-dream-studio] render failed:', err);
+      if (state.tab !== 'tune') {
+        state.tab = 'tune';
+        try {
+          renderInner();
+          return;
+        } catch (err2) {
+          console.error('[agy-dream-studio] fallback render failed:', err2);
+        }
+      }
+      const drawer = root.querySelector('.drawer');
+      const backdrop = root.querySelector('.backdrop');
+      if (drawer) drawer.classList.toggle('open', Boolean(state.drawerOpen));
+      if (backdrop) backdrop.classList.toggle('open', Boolean(state.drawerOpen));
+    }
+  }
+
+  function renderInner() {
     const prevBodyScroll = lastRenderedTab === state.tab ? (root.querySelector('.drawer-body')?.scrollTop || 0) : 0;
     lastRenderedTab = state.tab;
     const activePreset = state.presets.find((p) => p.id === state.activeId) || state.presets[0] || null;
@@ -1367,7 +1410,7 @@
               <button class="link-btn" data-act="reset-preset">恢复默认参数</button>
             </div>
           ` : `
-            <input class="search-input" type="search" placeholder="搜索中文名 / 角色 / 系列（如：龙娘、镜前、白龙、4K）..." value="${escapeHtml(state.galleryQuery)}" data-role="gallery-search" />
+            <input class="search-input" type="search" placeholder="搜索文件名 / 分类 / 关键词（如：4K、暗夜）..." value="${escapeHtml(state.galleryQuery)}" data-role="gallery-search" />
             <div class="seg">
               <button class="seg-btn ${state.galleryCategory === 'all' ? 'active' : ''}" data-act="gallery-cat" data-val="all">全部 (${state.galleryItems.length})</button>
               <button class="seg-btn ${state.galleryCategory === 'wallpapers' ? 'active' : ''}" data-act="gallery-cat" data-val="wallpapers">横屏 (${wallCount})</button>
@@ -1445,8 +1488,12 @@
     }
     if (act === 'tab-gallery') {
       state.tab = 'gallery';
-      render();
-      void ensureGalleryLoaded(true);
+      if (!state.galleryLoaded && !state.galleryLoading) {
+        void ensureGalleryLoaded(true);
+      } else {
+        render();
+        void ensureGalleryLoaded(true);
+      }
       return;
     }
     if (act === 'toggle-enabled') {

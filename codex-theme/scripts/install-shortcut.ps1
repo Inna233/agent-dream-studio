@@ -60,19 +60,30 @@ if (-not (Test-Path -LiteralPath $vbsPath)) {
   throw "Missing silent launcher wrapper: $vbsPath"
 }
 
-# If assets\codex-dream.ico is not present (e.g. fresh git clone), try extracting the native Codex app icon locally
-if (-not (Test-Path -LiteralPath $iconPath)) {
+# If assets\codex-dream.ico is missing or empty (e.g. fresh git clone), try extracting the native Codex app icon atomically
+$hasValidIcon = (Test-Path -LiteralPath $iconPath) -and ((Get-Item -LiteralPath $iconPath).Length -gt 0)
+if (-not $hasValidIcon) {
   try {
     $pkg = Get-AppxPackage -Name '*Codex*' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pkg -and $pkg.InstallLocation) {
-      $codexExe = Join-Path $pkg.InstallLocation 'app\Codex.exe'
-      if (Test-Path -LiteralPath $codexExe) {
+      $exeCandidates = @(
+        (Join-Path $pkg.InstallLocation 'app\ChatGPT.exe'),
+        (Join-Path $pkg.InstallLocation 'app\Codex.exe')
+      )
+      $codexExe = $exeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+      if ($codexExe) {
         Add-Type -AssemblyName System.Drawing
         $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($codexExe)
         if ($ico) {
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $iconPath) | Out-Null
-          $fs = [System.IO.File]::Open($iconPath, [System.IO.FileMode]::Create)
+          $tmpIco = $iconPath + '.' + $PID + '.tmp'
+          $fs = [System.IO.File]::Open($tmpIco, [System.IO.FileMode]::Create)
           try { $ico.Save($fs) } finally { $fs.Dispose(); $ico.Dispose() }
+          if ((Test-Path -LiteralPath $tmpIco) -and ((Get-Item -LiteralPath $tmpIco).Length -gt 0)) {
+            Move-Item -LiteralPath $tmpIco -Destination $iconPath -Force
+          } else {
+            Remove-Item -LiteralPath $tmpIco -Force -ErrorAction SilentlyContinue
+          }
         }
       }
     }

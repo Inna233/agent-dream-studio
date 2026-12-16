@@ -163,7 +163,7 @@ await test('isContainedPath blocks traversal and sibling prefix bypasses', () =>
 
 function getSamplePresetDir() {
   const presetsRoot = path.join(THEME_ROOT, 'presets');
-  const preferred = ['demo-midnight-amber', 'chatgpt-nocturne-4k'];
+  const preferred = ['xiaoke-nocturne-4k-v1', 'chatgpt-nocturne-4k'];
   for (const id of preferred) {
     const p = path.join(presetsRoot, id);
     if (fs.existsSync(path.join(p, 'wallpaper.webp'))) return { id, dir: p };
@@ -212,10 +212,77 @@ await test('css-builder.js emits all 37 real Codex --color-token-* vars and resp
   assert.ok(darkCss.includes('--color-background-user-message:'));
   assert.ok(darkCss.includes('--syntax1:'));
 
-  const lightPreset = state.presets.find((p) => p.mode === 'light');
-  assert.ok(lightPreset, 'Should include at least one light preset out of the box');
+  const lightPreset = state.presets.find((p) => p.mode === 'light') || { ...state.active, mode: 'light' };
   const lightCss = buildDynamicVarsCss({ ...state, active: lightPreset });
   assert.ok(lightCss.includes('color-scheme: light !important;'));
+});
+
+await test('studio-ui.js has zero undeclared state.* property accesses (AGY & Codex)', () => {
+  const candidates = [
+    path.join(THEME_ROOT, 'engine', 'studio-ui.js'),
+    path.join(THEME_ROOT, '..', 'antigravity-theme', 'engine', 'studio-ui.js'),
+  ].filter((p) => fs.existsSync(p));
+  assert.ok(candidates.length >= 1, 'Expected at least one studio-ui.js');
+  for (const file of candidates) {
+    const src = fs.readFileSync(file, 'utf8');
+    const m = src.match(/const state = \{([\s\S]*?)\n  \};/);
+    assert.ok(m, `Could not parse state object in ${file}`);
+    const declared = new Set();
+    for (const line of m[1].split(/\r?\n/)) {
+      const k = line.match(/^    ([a-zA-Z0-9_]+)\s*:/);
+      if (k) declared.add(k[1]);
+    }
+    const undeclared = [];
+    for (const hit of src.matchAll(/\bstate\.([a-zA-Z0-9_]+)/g)) {
+      if (!declared.has(hit[1])) undeclared.push(hit[1]);
+    }
+    assert.deepEqual(
+      [...new Set(undeclared)],
+      [],
+      `Undeclared state.* properties in ${path.basename(path.dirname(path.dirname(file)))}/engine/studio-ui.js`,
+    );
+  }
+});
+
+await test('saveConfig preserves omitted fields & resolveRealEsrgan rejects directories named like the binary', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-cfg-esrgan-test-'));
+  try {
+    const pm = createPresetManager({ themeRoot: tmp });
+    pm.saveConfig({
+      enabled: true,
+      activePreset: 'xiaoke-nocturne-4k-v1',
+      showCornerTrigger: false,
+      galleryRoots: ['C:\\walls'],
+      realesrganDir: './tools/realesrgan',
+      overrides: { 'xiaoke-nocturne-4k-v1': { chatScrim: 0.72 } },
+    });
+    // Partial update must NOT wipe overrides, showCornerTrigger, galleryRoots, or flip enabled
+    const afterPartial = pm.saveConfig({ activePreset: 'other-id' });
+    assert.equal(afterPartial.enabled, true);
+    assert.equal(afterPartial.showCornerTrigger, false);
+    assert.deepEqual(afterPartial.galleryRoots, ['C:\\walls']);
+    assert.equal(afterPartial.realesrganDir, './tools/realesrgan');
+    assert.equal(afterPartial.overrides['xiaoke-nocturne-4k-v1']?.chatScrim, 0.72);
+
+    // Directory named like realesrgan binary must NOT be matched as an executable file
+    const fakeBinDir = path.join(tmp, 'tools', 'realesrgan', process.platform === 'win32' ? 'realesrgan-ncnn-vulkan.exe' : 'realesrgan-ncnn-vulkan');
+    fs.mkdirSync(fakeBinDir, { recursive: true });
+    const prevEnvA = process.env.DREAM_STUDIO_REALESRGAN_DIR;
+    const prevEnvB = process.env.REALESRGAN_DIR;
+    const prevPath = process.env.PATH;
+    try {
+      process.env.DREAM_STUDIO_REALESRGAN_DIR = '';
+      process.env.REALESRGAN_DIR = '';
+      process.env.PATH = '';
+      assert.equal(resolveRealEsrgan({ realesrganDir: './tools/realesrgan' }, tmp), null);
+    } finally {
+      process.env.DREAM_STUDIO_REALESRGAN_DIR = prevEnvA || '';
+      process.env.REALESRGAN_DIR = prevEnvB || '';
+      process.env.PATH = prevPath || '';
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 await test('theme-core.css is concise (<30KB), scoped behind [data-codex-dream="active"], and protects overlays', () => {

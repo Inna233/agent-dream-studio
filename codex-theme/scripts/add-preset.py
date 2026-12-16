@@ -30,26 +30,31 @@ REALESRGAN_BIN = "realesrgan-ncnn-vulkan.exe" if os.name == "nt" else "realesrga
 
 
 def resolve_realesrgan_exe(cli_dir: str | None = None) -> Path | None:
-    candidates: list[str] = []
+    candidates: list[tuple[str, bool]] = []
     if cli_dir:
-        candidates.append(cli_dir)
+        candidates.append((cli_dir, False))
     if CONFIG_PATH.is_file():
         try:
             cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
             if isinstance(cfg.get("realesrganDir"), str) and cfg["realesrganDir"].strip():
-                candidates.append(cfg["realesrganDir"].strip())
+                candidates.append((cfg["realesrganDir"].strip(), True))
         except Exception:
             pass
     for env_key in ("DREAM_STUDIO_REALESRGAN_DIR", "REALESRGAN_DIR"):
         val = os.environ.get(env_key, "").strip()
         if val:
-            candidates.append(val)
-    candidates.append(str(THEME_ROOT / "tools" / "realesrgan"))
-    candidates.append(str(THEME_ROOT.parent / "tools" / "realesrgan"))
+            candidates.append((val, False))
+    candidates.append((str(THEME_ROOT / "tools" / "realesrgan"), False))
+    candidates.append((str(THEME_ROOT.parent / "tools" / "realesrgan"), False))
 
-    for entry in candidates:
-        p = Path(entry).expanduser()
-        exe = p if p.is_file() else p / REALESRGAN_BIN
+    for entry, rel_to_root in candidates:
+        cleaned = entry.strip().strip('"').strip("'")
+        if not cleaned:
+            continue
+        p = Path(cleaned).expanduser()
+        if rel_to_root and not p.is_absolute():
+            p = THEME_ROOT / p
+        exe = p if p.name.lower() == REALESRGAN_BIN.lower() else p / REALESRGAN_BIN
         if exe.is_file():
             return exe.resolve()
 
@@ -370,11 +375,29 @@ def main() -> int:
     tmp_manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     tmp_manifest.replace(out_dir / "theme.json")
 
-    if args.activate and CONFIG_PATH.is_file():
-        cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    if args.activate:
+        example_path = THEME_ROOT / "config.example.json"
+        if CONFIG_PATH.is_file():
+            cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        elif example_path.is_file():
+            cfg = json.loads(example_path.read_text(encoding="utf-8"))
+        else:
+            cfg = {
+                "schemaVersion": 1,
+                "enabled": True,
+                "activePreset": preset_id,
+                "showCornerTrigger": True,
+                "cdpPort": 19222,
+                "titlesPath": "",
+                "galleryRoots": [],
+                "realesrganDir": "",
+                "overrides": {},
+            }
         cfg["activePreset"] = preset_id
         cfg["enabled"] = True
-        CONFIG_PATH.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp_cfg = CONFIG_PATH.with_suffix(f".json.{os.getpid()}.tmp")
+        tmp_cfg.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp_cfg.replace(CONFIG_PATH)
 
     if args.json:
         print(json.dumps(manifest, ensure_ascii=False))

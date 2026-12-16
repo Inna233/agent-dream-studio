@@ -106,11 +106,12 @@ function createIsolatedThemeRoot() {
   fs.symlinkSync(path.join(REAL_THEME_ROOT, 'engine'), path.join(tempRoot, 'engine'), 'junction');
   fs.symlinkSync(path.join(REAL_THEME_ROOT, 'scripts'), path.join(tempRoot, 'scripts'), 'junction');
   copyDirHardlink(path.join(REAL_THEME_ROOT, 'presets'), path.join(tempRoot, 'presets'));
-  const realCfg = JSON.parse(fs.readFileSync(path.join(REAL_THEME_ROOT, 'config.json'), 'utf8'));
+  const cfgPath = path.join(REAL_THEME_ROOT, 'config.json');
+  const realCfg = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')) : { schemaVersion: 1 };
   const isoCfg = {
     ...realCfg,
     enabled: true,
-    activePreset: fs.existsSync(path.join(THEME_ROOT, 'presets', 'chatgpt-nocturne-4k')) ? 'chatgpt-nocturne-4k' : 'demo-midnight-amber',
+    activePreset: fs.existsSync(path.join(REAL_THEME_ROOT, 'presets', 'chatgpt-nocturne-4k')) ? 'chatgpt-nocturne-4k' : 'xiaoke-nocturne-4k-v1',
     showCornerTrigger: true,
     overrides: {},
   };
@@ -332,6 +333,13 @@ function buildHarnessHtml() {
   <script>
     window.__HOST_ESC_COUNT__ = 0;
     window.__CSP_VIOLATIONS__ = [];
+    window.__PAGE_ERRORS__ = [];
+    window.addEventListener('error', (ev) => {
+      window.__PAGE_ERRORS__.push(ev.message || String(ev.error || 'error'));
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      window.__PAGE_ERRORS__.push(String(ev.reason?.message || ev.reason || 'unhandledrejection'));
+    });
     window.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') window.__HOST_ESC_COUNT__ += 1;
     });
@@ -663,7 +671,11 @@ async function runPartAChromiumHarness() {
       };
     })()`);
     assert.equal(drawerOpened.open, true, 'Alt+T should open Dream Studio drawer');
-    assert.equal(drawerOpened.presetCount, 5, 'Should display all 5 curated presets');
+    const expectedPresetCount = fs
+      .readdirSync(path.join(isoRoot, 'presets'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && fs.existsSync(path.join(isoRoot, 'presets', d.name, 'theme.json'))).length;
+    assert.ok(expectedPresetCount >= 1, 'At least 1 preset must exist');
+    assert.equal(drawerOpened.presetCount, expectedPresetCount, `Should display all ${expectedPresetCount} installed presets`);
 
     // Live slider adjustment (chatScrim -> 74%) & focal pad click
     await evalPage(`(() => {
@@ -709,6 +721,26 @@ async function runPartAChromiumHarness() {
       15000,
     );
     assert.ok(galLoaded, 'Gallery cards and .thumbs/ images should hydrate');
+
+    // Exercise filteredGallery.length === 0 branch (must NEVER throw or freeze drawer!)
+    const noMatchRes = await evalPage(`(() => {
+      const s = document.getElementById('codex-dream-studio-host').shadowRoot;
+      const inp = s.querySelector('[data-role="gallery-search"]');
+      inp.focus();
+      inp.value = '___no_such_artwork_999___';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      const emptyText = s.querySelector('[data-role="gallery-results"]')?.textContent || '';
+      return {
+        stillFocused: s.activeElement === inp,
+        cardCount: s.querySelectorAll('.gallery-card').length,
+        hasEmptyMsg: emptyText.includes('未匹配到相关作品'),
+        pageErrors: window.__PAGE_ERRORS__.slice(),
+      };
+    })()`);
+    assert.equal(noMatchRes.stillFocused, true, 'Empty-match search must preserve input focus');
+    assert.equal(noMatchRes.cardCount, 0, 'Non-matching query must yield 0 cards');
+    assert.equal(noMatchRes.hasEmptyMsg, true, 'Empty-match search must render clean empty hint');
+    assert.deepEqual(noMatchRes.pageErrors, [], `Zero page errors allowed on empty gallery state, got: ${JSON.stringify(noMatchRes.pageErrors)}`);
 
     // Search Chinese keyword '龙娘' while preserving focus on search input
     const searchRes = await evalPage(`(() => {
@@ -929,8 +961,10 @@ async function runPartAChromiumHarness() {
     console.log('  [PASS] 9b. Page.reload() & new-window reopen (tray simulation) auto re-inject cleanly');
 
     const finalCspCount = await evalPage(`window.__CSP_VIOLATIONS__.length`);
+    const finalPageErrors = await evalPage(`window.__PAGE_ERRORS__.slice()`);
     assert.equal(finalCspCount, 0, 'Total CSP violations across entire Part A session must be 0');
-    console.log('  [PASS] 9. Host drift guard + Master toggle OFF cleanly reverts data-theme, classes, vars & Blob URL (0 CSP violations)');
+    assert.deepEqual(finalPageErrors, [], `Total uncaught JS errors across Part A must be 0, got: ${JSON.stringify(finalPageErrors)}`);
+    console.log('  [PASS] 9. Host drift guard + Master toggle OFF cleanly reverts data-theme, classes, vars & Blob URL (0 CSP violations, 0 JS errors)');
   } finally {
     if (controller) controller.close();
     srv.close();
@@ -1094,7 +1128,11 @@ async function runPartBRealCodexLive() {
     assert.equal(liveState.isolation, 'isolate');
     assert.equal(liveState.beforeZ, '-1');
     assert.ok(liveState.wallpaper.includes('blob:app://-'));
-    assert.equal(liveState.presetCount, 5);
+    const expectedLivePresets = fs
+      .readdirSync(path.join(isoThemeRoot, 'presets'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && fs.existsSync(path.join(isoThemeRoot, 'presets', d.name, 'theme.json'))).length;
+    assert.ok(expectedLivePresets >= 1, 'At least 1 preset must exist in isolated root');
+    assert.equal(liveState.presetCount, expectedLivePresets);
     assert.equal(liveState.hasWallpaperBlob, true);
     if (liveState.mountedSurface === 'login') {
       assert.equal(parseRgbaAlpha(liveState.loginBgColor), 0, `Real [data-desktop-login-surface] MUST be transparent to reveal wallpaper, got ${liveState.loginBgColor}`);
