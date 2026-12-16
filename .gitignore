@@ -4,14 +4,18 @@
 **/profile/
 **/tools/
 
-# Exclude personal presets & local artwork; keep built-in procedural demo presets
+# Exclude personal presets & local artwork; keep featured Xiaoke preset & built-in demos
 antigravity-theme/presets/*
+!antigravity-theme/presets/xiaoke-nocturne-4k-v1/
+!antigravity-theme/presets/xiaoke-nocturne-4k-v1/**
 !antigravity-theme/presets/demo-midnight-amber/
 !antigravity-theme/presets/demo-midnight-amber/**
 !antigravity-theme/presets/demo-morning-mist/
 !antigravity-theme/presets/demo-morning-mist/**
 
 codex-theme/presets/*
+!codex-theme/presets/xiaoke-nocturne-4k-v1/
+!codex-theme/presets/xiaoke-nocturne-4k-v1/**
 !codex-theme/presets/demo-midnight-amber/
 !codex-theme/presets/demo-midnight-amber/**
 !codex-theme/presets/demo-morning-mist/

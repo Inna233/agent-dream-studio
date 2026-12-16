@@ -48,7 +48,7 @@ function resolveRealEsrgan(cfg, themeRoot) {
 const DEFAULT_CONFIG = {
   schemaVersion: 1,
   enabled: true,
-  activePreset: 'demo-midnight-amber',
+  activePreset: 'xiaoke-nocturne-4k-v1',
   showCornerTrigger: true,
   cdpPort: 19222,
   titlesPath: '',

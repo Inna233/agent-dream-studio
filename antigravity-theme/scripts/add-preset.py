@@ -10,15 +10,73 @@ from __future__ import annotations
 import argparse
 import colorsys
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 THEME_ROOT = Path(__file__).resolve().parents[1]
 PRESETS_DIR = THEME_ROOT / "presets"
 CONFIG_PATH = THEME_ROOT / "config.json"
+REALESRGAN_BIN = "realesrgan-ncnn-vulkan.exe" if os.name == "nt" else "realesrgan-ncnn-vulkan"
+
+
+def resolve_realesrgan_exe(cli_dir: str | None = None) -> Path | None:
+    candidates: list[str] = []
+    if cli_dir:
+        candidates.append(cli_dir)
+    if CONFIG_PATH.is_file():
+        try:
+            cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(cfg.get("realesrganDir"), str) and cfg["realesrganDir"].strip():
+                candidates.append(cfg["realesrganDir"].strip())
+        except Exception:
+            pass
+    for env_key in ("DREAM_STUDIO_REALESRGAN_DIR", "REALESRGAN_DIR"):
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            candidates.append(val)
+    candidates.append(str(THEME_ROOT / "tools" / "realesrgan"))
+    candidates.append(str(THEME_ROOT.parent / "tools" / "realesrgan"))
+
+    for entry in candidates:
+        p = Path(entry).expanduser()
+        exe = p if p.is_file() else p / REALESRGAN_BIN
+        if exe.is_file():
+            return exe.resolve()
+
+    found = shutil.which(REALESRGAN_BIN) or shutil.which("realesrgan-ncnn-vulkan")
+    return Path(found).resolve() if found else None
+
+
+def maybe_upscale(src: Path, realesrgan_dir: str | None = None) -> Path | None:
+    exe = resolve_realesrgan_exe(realesrgan_dir)
+    if exe is None:
+        return None
+    tmp_out = Path(tempfile.gettempdir()) / f"agy-dream-up-{os.getpid()}.png"
+    try:
+        res = subprocess.run(
+            [str(exe), "-i", str(src), "-o", str(tmp_out), "-n", "realesrgan-x4plus-anime", "-f", "png"],
+            cwd=str(exe.parent),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=60,
+            check=False,
+        )
+        if res.returncode == 0 and tmp_out.is_file():
+            return tmp_out
+    except Exception:
+        pass
+    try:
+        tmp_out.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return None
 
 
 def slugify(text: str) -> str:
@@ -222,6 +280,8 @@ def main() -> int:
     parser.add_argument("--safe", choices=["left", "center", "right"], default="center")
     parser.add_argument("--focus-x", type=int, default=50)
     parser.add_argument("--focus-y", type=int, default=32)
+    parser.add_argument("--auto-upscale", action="store_true", help="Upscale <1600px images via optional Real-ESRGAN")
+    parser.add_argument("--realesrgan-dir", help="Optional directory containing realesrgan-ncnn-vulkan")
     parser.add_argument("--activate", action="store_true", help="Set as activePreset in config.json")
     args = parser.parse_args()
 
@@ -235,22 +295,45 @@ def main() -> int:
     out_dir = PRESETS_DIR / preset_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    img = Image.open(src).convert("RGB")
+    img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     w, h = img.size
-    wall = img.resize((2560, round(h * (2560 / w))), Image.Resampling.LANCZOS) if w > 2560 else img
-    wall_path = out_dir / "wallpaper.webp"
-    wall.save(wall_path, "WEBP", quality=92, method=6)
+    upscaled_path = None
+    if args.auto_upscale and max(w, h) < 1600:
+        upscaled_path = maybe_upscale(src, args.realesrgan_dir)
+        if upscaled_path is not None:
+            img = ImageOps.exif_transpose(Image.open(upscaled_path)).convert("RGB")
+            w, h = img.size
 
-    thumb = img.resize((480, round(h * (480 / w))), Image.Resampling.LANCZOS) if w > 480 else img
-    thumb_path = out_dir / "thumb.webp"
-    thumb.save(thumb_path, "WEBP", quality=85, method=6)
+    try:
+        if max(w, h) > 2560:
+            wall = img.copy()
+            wall.thumbnail((2560, 2560), Image.Resampling.LANCZOS)
+        else:
+            wall = img
+        wall_path = out_dir / "wallpaper.webp"
+        wall.save(wall_path, "WEBP", quality=92, method=6)
 
-    palette, syntax = extract_palette(img, args.mode)
+        if max(w, h) > 480:
+            thumb = img.copy()
+            thumb.thumbnail((480, 480), Image.Resampling.LANCZOS)
+        else:
+            thumb = img
+        thumb_path = out_dir / "thumb.webp"
+        thumb.save(thumb_path, "WEBP", quality=85, method=6)
+
+        palette, syntax = extract_palette(img, args.mode)
+    finally:
+        if upscaled_path is not None:
+            try:
+                upscaled_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+
     manifest = {
         "schemaVersion": 1,
         "id": preset_id,
         "name": name,
-        "subtitle": src.name,
+        "subtitle": f"{src.name} (4K Upscaled)" if upscaled_path else src.name,
         "mode": args.mode,
         "wallpaper": "wallpaper.webp",
         "thumbnail": "thumb.webp",

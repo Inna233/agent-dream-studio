@@ -16,7 +16,9 @@
 | **[`antigravity-theme/`](./antigravity-theme/README.md)** | Antigravity Desktop (Win32 Electron 2.41+) | 无侵入 Electron 预加载垫片 + `agy-theme://` 自定义协议 | 0 字节修改 `app.asar`、更新安全自动降级、19 个 Prism 语法令牌自适应、严格隔离内置浏览器与 SSH |
 | **[`codex-theme/`](./codex-theme/README.md)** | Codex Desktop (Windows Store 只读签名 MSIX) | 单进程外部启动器 + 浏览器级 CDP (`Runtime.addBinding`) | 零守护进程（随退随消）、零 CSP 降级、全量 37 个 `--color-token-*` 动态覆盖、应用内重启自动续连 |
 
-两个子项目的 **`theme.json` 预设格式 100% 互通**，仓库已内置两套轻量程序化渐变示例预设（`demo-midnight-amber` 暗色 / `demo-morning-mist` 浅色），开箱即用。
+两个子项目的 **`theme.json` 预设格式 100% 互通**，仓库已内置精选示例预设 **`xiaoke-nocturne-4k-v1`（短发小克 · 暗夜·琥珀夜曲）** 以及两套程序化渐变预设（`demo-midnight-amber` 暗色 / `demo-morning-mist` 浅色），开箱即用：
+
+![短发小克 · 暗夜·琥珀夜曲](./codex-theme/presets/xiaoke-nocturne-4k-v1/wallpaper.webp)
 
 ---
 
@@ -57,7 +59,7 @@ node .\scripts\launch-codex-dream.mjs
 
 ## 可选：接入本地图库与 Real-ESRGAN 自动超分
 
-本仓库默认仅包含两套程序化渐变示例预设。你可以随时在应用内按 `Alt+T` → **「导入本地图」** 添加任意壁纸，也可以按需开启以下两项可选增强：
+本仓库已内置精选预设 `xiaoke-nocturne-4k-v1` 与两套渐变示例预设。你可以随时在应用内按 `Alt+T` → **「导入本地图」** 添加任意壁纸，也可以按需开启以下两项可选增强：
 
 ### 1. 配置本地壁纸画廊（可选）
 
@@ -67,7 +69,7 @@ node .\scripts\launch-codex-dream.mjs
 {
   "schemaVersion": 1,
   "enabled": true,
-  "activePreset": "demo-midnight-amber",
+  "activePreset": "xiaoke-nocturne-4k-v1",
   "showCornerTrigger": true,
   "galleryRoots": [
     "D:\\Pictures\\Wallpapers"

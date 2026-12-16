@@ -51,7 +51,7 @@ const MIME_BY_EXT = {
 const DEFAULT_CONFIG = {
   schemaVersion: 1,
   enabled: true,
-  activePreset: 'demo-midnight-amber',
+  activePreset: 'xiaoke-nocturne-4k-v1',
   showCornerTrigger: true,
   titlesPath: '',
   galleryRoots: [],
