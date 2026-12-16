@@ -1,0 +1,512 @@
+/* ==========================================================================
+   Codex Dream Studio - Core Theme Stylesheet
+   Calibrated to real Codex Desktop (OpenAI.Codex 26.x, Owl Chromium + Tailwind v4)
+   Methodology: Antigravity Dream Studio "Balanced Immersive" (minimal, surgical,
+   zero layout mutation, full modal/portal/diff/terminal protection).
+   All rules are strictly gated behind [data-codex-dream="active"].
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Layer 0: Full-Window Seamless Artwork Canvas & Isolation Guard
+   -------------------------------------------------------------------------- */
+html[data-codex-dream="active"],
+html[data-codex-dream="active"][data-codex-window-type="electron"].electron-opaque,
+body[data-codex-dream="active"],
+html[data-codex-dream="active"][data-codex-window-type="electron"].electron-opaque body[data-codex-dream="active"] {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  background-image: none !important;
+  color: var(--dream-fg, #f5ede4) !important;
+}
+
+body[data-codex-dream="active"] {
+  isolation: isolate !important;
+}
+
+body[data-codex-dream="active"]::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  background-image: var(--dream-wallpaper, none) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-position: var(--dream-focus-x, 50%) var(--dream-focus-y, 32%) !important;
+  filter: brightness(var(--dream-brightness, 0.94)) saturate(var(--dream-saturation, 1.05)) !important;
+  transform: translateZ(0) !important;
+  /* Never animate filter so brightness/saturation sliders track at 60fps */
+  transition: opacity 220ms ease !important;
+}
+
+/* 2. Layer 1: Transparent Structural Shell (Reveal Unified Artwork) */
+body[data-codex-dream="active"] #root,
+html[data-codex-dream="active"] body[data-codex-dream="active"] :is(
+  [data-app-shell-frame],
+  [data-app-shell-frame][data-app-shell-page-surface="true"],
+  [data-app-shell-frame][data-app-shell-page-surface="false"],
+  [data-app-shell-workspace-row],
+  [data-app-shell-workspace],
+  [data-app-shell-frame][data-app-shell-page-surface="true"] [data-app-shell-main-surface],
+  [data-app-shell-main-pane],
+  [data-app-shell-tabs="true"] > [class*="bg-[var(--app-shell-panel-background"]
+) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Right split panel (Plan/Markdown/Preview) translucent over veil; Diff/Terminal stay protected below */
+html[data-codex-dream="active"],
+body[data-codex-dream="active"] {
+  --app-shell-panel-background: transparent !important;
+}
+
+/* Top window application menu bar (sits above workspace-row) */
+body[data-codex-dream="active"] [data-window-titlebar] {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.45, calc(var(--dream-sidebar-alpha, 0.78) - 0.08), 0.90)) 0%,
+    rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.22, calc(var(--dream-sidebar-alpha, 0.78) - 0.30), 0.74)) 100%
+  ) !important;
+}
+
+/* Right-pane header bar sits over [data-app-shell-surface-backing]: keep a gentle top sheen
+   and keep inner toolbar transparent so it never double-stacks a dark band */
+body[data-codex-dream="active"] [data-app-shell-titlebar] {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.14, calc(var(--dream-sidebar-alpha, 0.78) - 0.48), 0.42)) 0%,
+    transparent 100%
+  ) !important;
+}
+
+body[data-codex-dream="active"] [data-app-shell-titlebar] [data-app-shell-header-toolbar],
+body[data-codex-dream="active"] [data-app-shell-fade] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Sticky page headers (Skills / Plugins / Automations) inside main surface: translucent glass instead of solid surface */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-main-surface] [data-sticky]:not([data-diffs-header])::before {
+  background-color: rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.66, calc(var(--dream-sidebar-alpha, 0.78) + 0.06), 0.92)) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.12) !important;
+  backdrop-filter: blur(10px) saturate(1.12) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. Layer 2: Left Sidebar Column & Navigation States
+   -------------------------------------------------------------------------- */
+html[data-codex-dream="active"] body[data-codex-dream="active"] .app-shell-left-panel,
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-leading-sidebar] {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--dream-sidebar-rgb, 19 14 29) / var(--dream-sidebar-alpha, 0.78)) 0%,
+    rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.42, calc(var(--dream-sidebar-alpha, 0.78) + 0.08), 0.96)) 100%
+  ) !important;
+  border-right: 1px solid var(--dream-border) !important;
+}
+
+/* Prevent Codex's native non-application-menu .app-shell-left-panel:after corner bridge
+   from inheriting our translucent sidebar gradient and double-painting into the workspace */
+html[data-codex-dream="active"] body[data-codex-dream="active"] .app-shell-left-panel::after {
+  content: none !important;
+  background: none !important;
+}
+
+/* Prevent nested sidebar nav root from double-painting over .app-shell-left-panel */
+html[data-codex-dream="active"] body[data-codex-dream="active"] .app-shell-left-panel [data-sidebar-navigation-root],
+html[data-codex-dream="active"] body[data-codex-dream="active"] .app-shell-left-panel .sidebar-navigation {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Floating / collapsed sidebar popover stays crisp & readable */
+body[data-codex-dream="active"] [data-app-shell-floating-left-panel] {
+  background-color: rgb(var(--dream-sidebar-rgb, 19 14 29) / 0.94) !important;
+  border-color: var(--dream-glass-border) !important;
+}
+
+/* Sidebar row hover & selected accents (strictly target the outer rounded .sidebar-item row;
+   NEVER double-paint nested 0px-radius inner <button aria-current="page"> triggers) */
+body[data-codex-dream="active"] .sidebar-item,
+body[data-codex-dream="active"] [data-sidebar-nav-list] :is(a, button):not(.sidebar-item *):not([data-app-action-sidebar-thread-row] *) {
+  transition: background-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+body[data-codex-dream="active"] .sidebar-item:hover,
+body[data-codex-dream="active"] [data-sidebar-nav-list] :is(a, button):not(.sidebar-item *):not([data-app-action-sidebar-thread-row] *):hover {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.09) !important;
+}
+
+body[data-codex-dream="active"] [data-app-action-sidebar-thread-selected="true"],
+body[data-codex-dream="active"] [data-sidebar-nav-list] [aria-current="page"]:not(.sidebar-item *):not([data-app-action-sidebar-thread-row] *):not([data-app-action-sidebar-thread-selected] *) {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    inset 0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.22) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Layer 3: Dual-State Balanced Immersive Scrim
+      Painted cleanly once on [data-app-shell-surface-backing] (page-surface=true)
+      or on the primary workspace content sibling (page-surface=false).
+   -------------------------------------------------------------------------- */
+
+/* Desktop Login / Account Picker surface (rendered directly under #root on first launch) */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-desktop-login-surface] {
+  background-color: transparent !important;
+  background-image:
+    radial-gradient(
+      85% 70% at 50% 42%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.32, calc(var(--dream-home-scrim, 0.24) + 0.26), 0.78)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.18, calc(var(--dream-home-scrim, 0.24) + 0.14), 0.68)) 58%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.28, calc(var(--dream-home-scrim, 0.24) + 0.28), 0.82)) 100%
+    ) !important;
+}
+
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-desktop-login-surface] :is(h1, h2, p) {
+  text-shadow:
+    0 2px 16px rgb(var(--dream-bg-rgb, 13 9 20) / 0.88),
+    0 1px 4px rgb(var(--dream-bg-rgb, 13 9 20) / 0.92) !important;
+}
+
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-desktop-login-surface] button:is([class*="rounded-"], [class*="border"], .border) {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.68, calc(var(--dream-card-alpha, 0.80) + 0.04), 0.94)) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.12) !important;
+  backdrop-filter: blur(10px) saturate(1.12) !important;
+  border-color: var(--dream-glass-border) !important;
+}
+
+/* A–C. DUAL-STATE SCRIM VARIABLES ON [data-app-shell-workspace-row]
+      Painted once on [data-app-shell-surface-backing] (page-surface=true) or on the
+      main surface (page-surface=false), eliminating duplicated selectors & double-darkening. */
+
+/* Default: Active Thread / Working State (Center-weighted reading veil) */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-workspace-row] {
+  --dream-scrim-bg: transparent;
+  --dream-scrim-img:
+    linear-gradient(
+      90deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.12, calc(var(--dream-chat-scrim, 0.68) - 0.14), 0.90)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.20, calc(var(--dream-chat-scrim, 0.68) + 0.09), 0.95)) 22%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.22, calc(var(--dream-chat-scrim, 0.68) + 0.11), 0.96)) 78%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.12, calc(var(--dream-chat-scrim, 0.68) - 0.16), 0.90)) 100%
+    );
+}
+
+/* Left safe-side reading veil (character framed on the right) */
+html[data-codex-dream="active"] body[data-codex-dream="active"][data-codex-dream-safe="left"] [data-app-shell-workspace-row] {
+  --dream-scrim-img:
+    linear-gradient(
+      90deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.24, calc(var(--dream-chat-scrim, 0.68) + 0.14), 0.96)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.20, calc(var(--dream-chat-scrim, 0.68) + 0.05), 0.92)) 58%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.16, calc(var(--dream-chat-scrim, 0.68) - 0.18), 0.84)) 100%
+    );
+}
+
+/* Right safe-side reading veil (character framed on the left) */
+html[data-codex-dream="active"] body[data-codex-dream="active"][data-codex-dream-safe="right"] [data-app-shell-workspace-row] {
+  --dream-scrim-img:
+    linear-gradient(
+      270deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.24, calc(var(--dream-chat-scrim, 0.68) + 0.14), 0.96)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.20, calc(var(--dream-chat-scrim, 0.68) + 0.05), 0.92)) 58%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.16, calc(var(--dream-chat-scrim, 0.68) - 0.18), 0.84)) 100%
+    );
+}
+
+/* Home / Empty Showcase State (Bright cinematic framing over artwork;
+   guards against React <Activity mode="hidden"> / data-app-shell-active-page="false" / .hidden / display:none).
+   Wrapping :has() inside :where() guarantees deterministic source-order precedence: default < safe < home < settings. */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-frame] [data-app-shell-workspace-row]:where(:has(:is([data-composer-placement="home"], [data-home-below-composer], [data-homepage-takeover]):not(.hidden):not([hidden]):not(.hidden *):not([hidden] *):not([data-app-shell-active-page="false"] *):not([style*="display: none"] *):not([style*="display:none"] *)):not(:has([data-thread-find-target="conversation"]:not(.hidden):not([hidden]):not(.hidden *):not([hidden] *):not([data-app-shell-active-page="false"] *):not([style*="display: none"] *):not([style*="display:none"] *)))) {
+  --dream-scrim-bg: transparent;
+  --dream-scrim-img:
+    radial-gradient(
+      90% 72% at 50% 34%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 0.42)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 1.15)) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 0.55)) 0%,
+      transparent 34%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.18, calc(var(--dream-home-scrim, 0.24) * 1.60), 0.78)) 100%
+    );
+}
+
+/* Full-Page Settings Panel (Calm high-opacity single-layer veil; strictly ignores inactive <Activity> pages) */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-frame] [data-app-shell-workspace-row]:where(:has([data-settings-panel]:not(.hidden):not([hidden]):not(.hidden *):not([hidden] *):not([data-app-shell-active-page="false"] *):not([style*="display: none"] *):not([style*="display:none"] *))) {
+  --dream-scrim-bg: rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.80, calc(var(--dream-chat-scrim, 0.68) + 0.16), 0.96));
+  --dream-scrim-img: none;
+}
+
+/* Paint the active scrim cleanly once on the architectural surface layer */
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-workspace-row] > [data-app-shell-surface-backing],
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-frame][data-app-shell-page-surface="false"] [data-app-shell-workspace-row] > :where(:not(.app-shell-left-panel):not([data-app-shell-leading-sidebar]):not([data-app-shell-floating-left-panel]):not([data-app-shell-surface-backing]):not(.contents):not(:has([data-app-shell-main-surface])):not([role="dialog"]):not([role="alertdialog"])),
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-frame][data-app-shell-page-surface="false"] [data-app-shell-workspace-row] [data-app-shell-main-surface] {
+  background-color: var(--dream-scrim-bg, transparent) !important;
+  background-image: var(--dream-scrim-img, none) !important;
+}
+
+/* Gentle legibility halo on Home greeting headlines (only when Home view is actually active) */
+body[data-codex-dream="active"] [data-app-shell-workspace-row]:where(:has([data-composer-placement="home"]:not(.hidden):not([hidden]):not(.hidden *):not([hidden] *):not([data-app-shell-active-page="false"] *):not([style*="display: none"] *):not([style*="display:none"] *))) :is(h1, h2) {
+  text-shadow:
+    0 2px 18px rgb(var(--dream-bg-rgb, 13 9 20) / 0.90),
+    0 1px 4px rgb(var(--dream-bg-rgb, 13 9 20) / 0.94) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-app-shell-workspace-row]:where(:has([data-composer-placement="home"]:not(.hidden):not([hidden]):not(.hidden *):not([hidden] *):not([data-app-shell-active-page="false"] *):not([style*="display: none"] *):not([style*="display:none"] *))) :is(h1, h2) {
+  text-shadow:
+    0 1px 12px rgb(var(--dream-bg-rgb, 244 237 228) / 0.92),
+    0 1px 2px rgb(var(--dream-bg-rgb, 244 237 228) / 0.96) !important;
+}
+
+/* Narrow borderless wrapper clearing inside workspace so scrim isn't obscured by opaque full-bleed
+   containers, while STRICTLY protecting all cards, borders, rounded pills, sticky/absolute/fixed
+   overlays, composer, dialogs, settings dialogs, menus, popovers, diffs, code blocks & terminals. */
+body[data-codex-dream="active"] [data-app-shell-workspace-row] .thread-scroll-container,
+body[data-codex-dream="active"] [data-app-shell-workspace-row] [data-thread-find-target="conversation"],
+body[data-codex-dream="active"] [data-app-shell-workspace-row] :is(.bg-surface, .bg-token-bg-primary, .bg-token-main-surface-primary):not([data-app-shell-surface-backing]):not(.app-shell-left-panel):not([data-app-shell-floating-left-panel]):not(.sticky):not(.absolute):not(.fixed):not(.border):not(.border-b):not(.border-t):not(.border-l):not(.border-r):not(.border-x):not(.border-y):not(.rounded):not([class*="rounded-"]):not(.shadow):not([class*="shadow-"]):not(button):not(input):not(textarea):not(select):not(pre):not(code):not(.codex-dialog):not(.settings-dialog):not([role="dialog"]):not([role="alertdialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not([role="alert"]):not([role="status"]):not([popover]):not([data-menu-overlay-surface]):not([data-radix-popper-content-wrapper]):not([data-floating-chat-surface]):not([data-composer-floating-surface]):not([data-composer-surface-variant]):not(.composer-surface-chrome):not([data-chatgpt-composer]):not([data-codex-xterm]):not(.xterm):not(.bg-token-diff-surface):not(.bg-token-dropdown-background):not(.codex-dialog *):not(.settings-dialog *):not([role="dialog"] *):not([role="alertdialog"] *):not([data-menu-overlay-surface] *):not([data-radix-popper-content-wrapper] *):not([popover] *):not([data-codex-xterm] *):not(.composer-surface-chrome *):not([data-composer-floating-surface] *):not([data-composer-surface-variant] *) {
+  background-color: transparent !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Layer 4: Composer, Messages, Code Blocks, Diffs, Terminal & Protected Overlays
+   -------------------------------------------------------------------------- */
+
+/* Sculpted Composer: airy frosted glass matching Codex 26.x [data-composer-surface-variant]
+   & legacy .composer-surface-chrome / [data-composer-floating-surface] */
+body[data-codex-dream="active"] .composer-surface-chrome,
+body[data-codex-dream="active"] [data-composer-floating-surface],
+body[data-codex-dream="active"] [data-codex-composer-root] [data-composer-surface-variant] {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.46, calc(var(--dream-card-alpha, 0.80) - 0.22), 0.86)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.18) !important;
+  backdrop-filter: blur(14px) saturate(1.18) !important;
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    0 0 0 1px var(--dream-glass-border),
+    0 12px 32px -12px rgb(0 0 0 / 0.44) !important;
+}
+
+/* Inline alert banners (e.g. session-open-elsewhere notice): cohesive frosted card */
+body[data-codex-dream="active"] [data-app-shell-main-surface] aside[role="alert"] {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.62, calc(var(--dream-card-alpha, 0.80) - 0.04), 0.92)) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.16) !important;
+  backdrop-filter: blur(12px) saturate(1.16) !important;
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    0 0 0 1px var(--dream-glass-border),
+    0 12px 32px -12px rgb(0 0 0 / 0.44) !important;
+}
+
+/* Harmonized user message bubble (tinted glass matching active preset) */
+body[data-codex-dream="active"] [data-user-message-bubble="true"],
+body[data-codex-dream="active"] .bg-user-message {
+  background-color: color-mix(in srgb, rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.68, var(--dream-card-alpha, 0.80), 0.94)) 82%, var(--dream-primary, #f09446) 18%) !important;
+  color: var(--dream-fg) !important;
+}
+
+body[data-codex-dream="active"] [data-user-message-bubble="true"] {
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    inset 0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.24) !important;
+}
+
+body[data-codex-dream="active"] :is(.composer-surface-chrome, [data-composer-floating-surface], [data-codex-composer-root] [data-composer-surface-variant]):focus-within {
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.48),
+    0 12px 34px -10px rgb(var(--dream-primary-rgb, 240 148 70) / 0.24) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] .composer-surface-chrome,
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-composer-floating-surface],
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-codex-composer-root] [data-composer-surface-variant] {
+  background-color: rgb(var(--dream-card-rgb, 250 245 238) / clamp(0.64, calc(var(--dream-card-alpha, 0.80) - 0.08), 0.92)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    0 0 0 1px var(--dream-glass-border),
+    0 10px 26px -12px rgb(30 22 16 / 0.14) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-app-shell-main-surface] aside[role="alert"] {
+  box-shadow:
+    inset 0 1px 0 var(--dream-glass-highlight),
+    0 0 0 1px var(--dream-glass-border),
+    0 10px 26px -12px rgb(30 22 16 / 0.14) !important;
+}
+
+/* Thread scroll footer & its outer anchored-curtain wrapper (::before fade + ::after 16px bottom bar)
+   stay clear so they never paint a solid black strip across the bottom of the window. */
+html[data-codex-dream="active"] body[data-codex-dream="active"] :is(
+  [data-thread-scroll-footer="true"],
+  [data-app-shell-workspace-row] div:has(> [data-thread-scroll-footer="true"], > [data-thread-composer-backdrop]),
+  .viewer-header-fade
+),
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-workspace-row] div:has(> [data-thread-scroll-footer="true"], > [data-thread-composer-backdrop])::before,
+html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-workspace-row] div:has(> [data-thread-scroll-footer="true"], > [data-thread-composer-backdrop])::after {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Subtle prose legibility guard in dark themes (conversation + right-panel Plan/Markdown viewer) */
+body[data-codex-dream="active"]:not([data-codex-dream-mode="light"]) [data-thread-find-target="conversation"] :is(p, li, h1, h2, h3, h4, td, th, blockquote),
+body[data-codex-dream="active"]:not([data-codex-dream-mode="light"]) [data-app-shell-tab-panel-controller="right"] .cm-content {
+  text-shadow:
+    0 1px 3px rgb(var(--dream-bg-rgb, 13 9 20) / 0.82),
+    0 0 10px rgb(var(--dream-bg-rgb, 13 9 20) / 0.45) !important;
+}
+
+/* Code blocks & inline code: high-opacity crisp contrast (exclude multi-line [data-code-block] from inline pill) */
+body[data-codex-dream="active"] :is(pre, .bg-token-text-code-block-background, [data-code-block="true"]) {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / 0.86) !important;
+  border-color: var(--dream-card-border) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] :is(pre, .bg-token-text-code-block-background, [data-code-block="true"]) {
+  background-color: rgb(var(--dream-card-rgb, 250 245 238) / 0.93) !important;
+}
+
+body[data-codex-dream="active"] :not(pre) > code:not(.xterm *):not([data-code-block] *):not([data-language]) {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.13) !important;
+  color: var(--dream-code-fg, var(--dream-primary)) !important;
+  border-radius: 5px !important;
+}
+
+/* Code Diff surfaces: protected crisp reading background (preserve green/red diff contrast) */
+body[data-codex-dream="active"] .bg-token-diff-surface,
+body[data-codex-dream="active"] [data-codex-diff-surface],
+body[data-codex-dream="active"] diffs-container {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / 0.92) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] .bg-token-diff-surface,
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-codex-diff-surface],
+body[data-codex-dream="active"][data-codex-dream-mode="light"] diffs-container {
+  background-color: rgb(var(--dream-card-rgb, 250 245 238) / 0.94) !important;
+}
+
+/* Embedded Terminal ([data-codex-xterm]): calm high-opacity background for ANSI legibility */
+body[data-codex-dream="active"] [data-codex-xterm] {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / 0.90) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-mode="light"] [data-codex-xterm] {
+  background-color: rgb(var(--dream-card-rgb, 250 245 238) / 0.94) !important;
+}
+
+/* Protected overlays (never alter position, transform, inset, margin, display, or z-index;
+   never style bare [data-menu-overlay-surface] since inline toolbar control-groups use it too). */
+body[data-codex-dream="active"] :is(
+  .codex-dialog,
+  .settings-dialog,
+  .bg-token-dropdown-background,
+  [data-radix-menu-content],
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-menu-overlay-surface]:is([role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [popover]),
+  [role="dialog"]:not(.codex-dialog *):not(.settings-dialog *),
+  [role="alertdialog"],
+  [role="menu"]:not([role="menu"] [role="menu"]),
+  [role="listbox"]:not(.codex-dialog [role="listbox"]):not(.settings-dialog [role="listbox"]):not([role="dialog"] [role="listbox"]):not([role="listbox"] [role="listbox"]),
+  [popover]:not(.codex-dialog [popover])
+) {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / 0.96) !important;
+  border-color: var(--dream-glass-border) !important;
+  color: var(--dream-fg) !important;
+}
+
+body[data-codex-dream="active"] .settings-dialog-sidebar {
+  background-color: rgb(var(--dream-shell-rgb, 18 13 27) / 0.94) !important;
+  border-inline-end-color: var(--dream-border) !important;
+}
+
+/* Subtle accent scrollbars & selection */
+body[data-codex-dream="active"] ::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.26) !important;
+  border-radius: 9999px !important;
+}
+
+body[data-codex-dream="active"] ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.48) !important;
+}
+
+body[data-codex-dream="active"] ::selection {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.30) !important;
+  color: var(--dream-fg) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. Alt+P Peek Mode (Unobstructed Pure Artwork Showcase)
+   Only transition direct body children during an active Peek toggle so portals
+   and dialogs are never saddled with permanent transitions.
+   -------------------------------------------------------------------------- */
+body[data-codex-dream="active"][data-codex-dream-peek-transition="true"] > :not(#codex-dream-studio-host):not(script):not(style),
+body[data-codex-dream="active"][data-codex-dream-peek="true"] > :not(#codex-dream-studio-host):not(script):not(style) {
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-peek="true"]::before {
+  filter: brightness(1) saturate(1.04) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+body[data-codex-dream="active"][data-codex-dream-peek="true"] > :not(#codex-dream-studio-host):not(script):not(style) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Accessibility: Reduced Motion & Reduced Transparency
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body[data-codex-dream="active"]::before,
+  body[data-codex-dream="active"] .sidebar-item,
+  body[data-codex-dream="active"] [data-sidebar-nav-list] :is(a, button),
+  body[data-codex-dream="active"] > :not(#codex-dream-studio-host) {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-codex-dream="active"],
+  body[data-codex-dream="active"] {
+    --app-shell-panel-background: var(--dream-bg) !important;
+  }
+
+  html[data-codex-dream="active"] body[data-codex-dream="active"] :is(
+    .composer-surface-chrome,
+    [data-composer-floating-surface],
+    [data-codex-composer-root] [data-composer-surface-variant],
+    [data-user-message-bubble="true"],
+    .bg-user-message,
+    [data-app-shell-main-surface] aside[role="alert"],
+    [data-desktop-login-surface] button:is([class*="rounded-"], [class*="border"], .border),
+    .codex-dialog,
+    .settings-dialog,
+    [data-radix-menu-content],
+    [data-radix-popover-content]
+  ),
+  html[data-codex-dream="active"] body[data-codex-dream="active"] [data-app-shell-main-surface] [data-sticky]:not([data-diffs-header])::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: var(--dream-card) !important;
+  }
+
+  html[data-codex-dream="active"] body[data-codex-dream="active"] :is(.app-shell-left-panel, [data-app-shell-leading-sidebar], [data-app-shell-floating-left-panel]) {
+    background: var(--dream-sidebar) !important;
+  }
+
+  html[data-codex-dream="active"] body[data-codex-dream="active"] :is(
+    [data-desktop-login-surface],
+    [data-app-shell-tabs="true"] > [class*="bg-[var(--app-shell-panel-background"],
+    [data-app-shell-frame] [data-app-shell-workspace-row] > [data-app-shell-surface-backing],
+    [data-app-shell-frame][data-app-shell-page-surface="false"] [data-app-shell-workspace-row] > :where(:not(.app-shell-left-panel):not([data-app-shell-leading-sidebar]):not([data-app-shell-floating-left-panel]):not([data-app-shell-surface-backing]):not(.contents):not(:has([data-app-shell-main-surface])):not([role="dialog"]):not([role="alertdialog"])),
+    [data-app-shell-frame][data-app-shell-page-surface="false"] [data-app-shell-workspace-row] [data-app-shell-main-surface]
+  ) {
+    background-color: var(--dream-bg) !important;
+    background-image: none !important;
+  }
+}

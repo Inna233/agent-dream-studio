@@ -1,0 +1,7 @@
+{
+  "name": "antigravity",
+  "productName": "Antigravity",
+  "version": "2.41.1",
+  "description": "Antigravity - Zero-Touch Theme Bootstrap Shim",
+  "main": "bootstrap.js"
+}

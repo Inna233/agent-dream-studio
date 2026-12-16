@@ -1,0 +1,29 @@
+# Local runtime & personal configuration
+**/config.json
+**/cache/
+**/profile/
+**/tools/
+
+# Exclude personal presets & local artwork; keep built-in procedural demo presets
+antigravity-theme/presets/*
+!antigravity-theme/presets/demo-midnight-amber/
+!antigravity-theme/presets/demo-midnight-amber/**
+!antigravity-theme/presets/demo-morning-mist/
+!antigravity-theme/presets/demo-morning-mist/**
+
+codex-theme/presets/*
+!codex-theme/presets/demo-midnight-amber/
+!codex-theme/presets/demo-midnight-amber/**
+!codex-theme/presets/demo-morning-mist/
+!codex-theme/presets/demo-morning-mist/**
+
+# Exclude locally extracted app icon binaries
+codex-theme/assets/*.ico
+
+# Python / OS / Editor artifacts
+**/__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

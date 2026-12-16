@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "activePreset": "demo-midnight-amber",
+  "showCornerTrigger": true,
+  "titlesPath": "",
+  "galleryRoots": [],
+  "realesrganDir": "",
+  "overrides": {}
+}

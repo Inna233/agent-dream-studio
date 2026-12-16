@@ -1,0 +1,666 @@
+/* ==========================================================================
+   Antigravity Dream Studio - Core Theme Stylesheet
+   Calibrated to Antigravity App 2.41.x (Tailwind v4 + .agy-* architecture)
+   Injected with cssOrigin: 'user' -> declarations must use !important to win
+   against author stylesheets reliably.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Full-Window Seamless Artwork Canvas (Layer 0) & Native Color-Scheme Sync
+   -------------------------------------------------------------------------- */
+html[data-agy-dream="active"],
+body[data-agy-dream="active"] {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  color: var(--foreground) !important;
+  color-scheme: dark !important;
+}
+
+html[data-agy-dream="active"][data-agy-dream-mode="light"],
+body[data-agy-dream="active"][data-agy-dream-mode="light"] {
+  color-scheme: light !important;
+}
+
+body[data-agy-dream="active"] {
+  isolation: isolate !important;
+}
+
+body[data-agy-dream="active"]::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  background-image: var(--dream-wallpaper) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-position: var(--dream-focus-x, 50%) var(--dream-focus-y, 32%) !important;
+  filter: brightness(var(--dream-brightness, 0.94)) saturate(var(--dream-saturation, 1.05)) !important;
+  transform: translateZ(0) !important;
+  /* Never animate filter so brightness/saturation sliders track at 60fps without lag */
+  transition: opacity 220ms ease !important;
+}
+
+/* Override local --shell-canvas / --card-edge shadowing from .dark .agy-shell */
+body[data-agy-dream="active"] .agy-shell,
+body[data-agy-dream="active"] .agy-inset-shell {
+  --shell-canvas: var(--shell) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. Transparent Shell & Structural Surfaces (Reveal Unified Artwork)
+   -------------------------------------------------------------------------- */
+body[data-agy-dream="active"] #root,
+body[data-agy-dream="active"] .theme-standalone,
+body[data-agy-dream="active"] .agy-shell,
+body[data-agy-dream="active"] .agy-inset-shell,
+body[data-agy-dream="active"] .agy-sheet:not(.browser-hole-opaque),
+body[data-agy-dream="active"] .agy-sheet[data-sheet-inset]:not(.browser-hole-opaque),
+body[data-agy-dream="active"] .agy-inset-shell > [data-split-root],
+body[data-agy-dream="active"] [data-testid="sidebar-split"] {
+  background-color: transparent !important;
+}
+
+/* Top outer bar / inset chrome & top-right window-controls cluster that use bg-[var(--shell-canvas)] / bg-background */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-shell > div > [class*="bg-[var(--shell-canvas)]"]:not(.browser-hole-opaque),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-shell > [class*="bg-[var(--shell-canvas)]"]:not(.browser-hole-opaque),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-testid="sidebar-split"] [class*="bg-[var(--shell-canvas)]"]:not(.browser-hole-opaque),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-testid="legacy-window-controls-reserve"],
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-testid="window-controls-reserve"],
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) :is(.agy-inset-shell, .agy-shell > div) > div:not([data-split-root]):has([data-testid="window-controls-reserve"], [data-testid="toggle-aux-sidebar"], [data-testid="toggle-maximize-pane"]) > div:not([role="tooltip"]):not(.compact-tooltip):not(.browser-hole-opaque) {
+  background-color: transparent !important;
+}
+
+/* Keep floating top-right window controls & aux-pane glyphs legible over bright artwork.
+   Target inner svg directly for custom-window-controls (Close button wraps its svg inside
+   a red-hover <span> pill, so filtering only svg keeps the red hover pill razor crisp). */
+body[data-agy-dream="active"] [data-testid="custom-window-controls"] button:not(:hover) svg,
+body[data-agy-dream="active"] [data-testid="toggle-aux-sidebar"] > *,
+body[data-agy-dream="active"] [data-testid="toggle-maximize-pane"] > * {
+  filter: drop-shadow(0 1px 3px rgb(var(--dream-bg-rgb, 13 9 20) / 0.88)) !important;
+}
+
+/* Full Left Sidebar Column (top logo -> projects -> conversations -> settings) */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-testid="sidebar-split"] > :first-child,
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-shell > aside {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--dream-sidebar-rgb, 19 14 29) / var(--dream-sidebar-alpha, 0.78)) 0%,
+    rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.42, calc(var(--dream-sidebar-alpha, 0.78) + 0.08), 0.96)) 100%
+  ) !important;
+  border-right: 1px solid var(--border) !important;
+}
+
+/* Prevent nested sidebar containers from double-painting */
+body[data-agy-dream="active"] [data-testid="sidebar-split"] > :first-child .bg-sidebar,
+body[data-agy-dream="active"] [data-testid="conversation-list-sidebar"],
+body[data-agy-dream="active"] [data-testid="conversation-list-sidebar"] .bg-sidebar {
+  background-color: transparent !important;
+}
+
+/* Mobile / narrow overlay sidebar popover */
+body[data-agy-dream="active"] [data-testid="sidebar-popover-backdrop"] + div {
+  background-color: rgb(var(--dream-sidebar-rgb, 19 14 29) / 0.94) !important;
+}
+
+/* Sidebar rows: subtle warm hover + sculpted selected state */
+body[data-agy-dream="active"] .agy-sidebar-row {
+  transition: background-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+body[data-agy-dream="active"] .agy-sidebar-row:hover {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.09) !important;
+}
+
+body[data-agy-dream="active"] .agy-sidebar-row[data-selected="true"] {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.16) !important;
+  --row-bg: rgb(var(--dream-primary-rgb, 240 148 70) / 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.28) !important;
+}
+
+body[data-agy-dream="active"] .agy-sidebar-raised {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.55, var(--dream-card-alpha, 0.80), 0.92)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px var(--glass-border) !important;
+}
+
+/* Clear opaque row action fade masks so sidebar & conversation history stay seamlessly themed */
+body[data-agy-dream="active"] .agy-sidebar-row .agy-row-actions:not([data-flow-actions="true"])::before,
+body[data-agy-dream="active"] .agy-sidebar-row .agy-row-shortcut-badge::before {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(var(--dream-sidebar-rgb, 19 14 29) / 0.92) 32%
+  ) !important;
+}
+
+body[data-agy-dream="active"] [data-testid="conversation-row-history"] .agy-row-actions:not([data-flow-actions="true"])::before {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(var(--dream-bg-rgb, 13 9 20) / 0.92) 32%
+  ) !important;
+}
+
+body[data-agy-dream="active"] .agy-status-overflow {
+  background: rgb(var(--dream-sidebar-rgb, 19 14 29) / 0.92) !important;
+  box-shadow: 0 0 0 1px var(--border) !important;
+}
+
+body[data-agy-dream="active"] [data-testid="conversation-row-history"] .agy-status-overflow {
+  background: rgb(var(--dream-bg-rgb, 13 9 20) / 0.92) !important;
+  box-shadow: 0 0 0 1px var(--border) !important;
+}
+
+/* Main top titlebar & header strip (only translucent when no browser hole needs opaque chrome) */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-main-content-header],
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-titlebar {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.45, calc(var(--dream-sidebar-alpha, 0.78) - 0.10), 0.88)) 0%,
+    rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.22, calc(var(--dream-sidebar-alpha, 0.78) - 0.34), 0.72)) 100%
+  ) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. Dual-State Balanced Immersive Scrim (Home Showcase vs. Active Chat Focus)
+   -------------------------------------------------------------------------- */
+
+/* Narrowly clear ONLY full-bleed borderless layout wrappers inside the main canvas
+   without piercing .surface-opaque, sticky headers, absolute/fixed overlays,
+   bordered/rounded/shadowed cards (terminal/run-command cards, pills, select triggers,
+   toolbars, drawer popups), dialogs, popovers, settings scrollers, or bottom terminal panels. */
+body[data-agy-dream="active"] [data-main-content-body] [data-testid="autoscroll-viewport"],
+body[data-agy-dream="active"] [data-main-content-body] .agy-home,
+body[data-agy-dream="active"] [data-main-content-body] > div:not(.surface-opaque):not(.browser-hole-opaque):not(.sticky):not(.absolute):not(.fixed):not(.border):not(.border-b):not(.border-t):not(.border-l):not(.border-r):not(.border-x):not(.border-y):not(.rounded):not([class*="rounded-"]):not(.shadow):not([class*="shadow-"]):not(.agy-pill):not(.agy-select-trigger):not(.aux-drawer-popup):not([data-testid="bottom-terminal-panel"]):not([data-testid="bottom-terminal-panel-sidebar"]):not([data-testid="settings-sidebar"]):not([data-testid="settings-main-scroller"]):not([role="dialog"]):not([role="alertdialog"]):not([role="alert"]):not([role="status"]):not(.agy-dialog):not(.agy-overlay):not(.agy-toast):not(.agy-tip-card),
+body[data-agy-dream="active"] [data-main-content-body] .bg-background:not(.surface-opaque):not(.browser-hole-opaque):not(.sticky):not(.absolute):not(.fixed):not(.border):not(.border-b):not(.border-t):not(.border-l):not(.border-r):not(.border-x):not(.border-y):not(.rounded):not([class*="rounded-"]):not(.shadow):not([class*="shadow-"]):not(.agy-pill):not(.agy-select-trigger):not(.aux-drawer-popup):not(button):not(input):not(textarea):not(select):not([role="dialog"]):not([role="alertdialog"]):not([role="menu"]):not([role="listbox"]):not([role="alert"]):not([role="status"]):not([role="tooltip"]):not(.agy-dialog):not(.agy-overlay):not(.agy-fastpick):not(.compact-tooltip):not(.agy-toast):not(.agy-tip-card):not(.typeahead-popover):not([data-testid="bottom-terminal-panel"]):not([data-testid="bottom-terminal-panel-sidebar"]):not([data-testid="settings-sidebar"]):not([data-testid="settings-main-scroller"]):not([data-testid="bottom-terminal-panel"] *):not(.agy-dialog *):not(.surface-opaque *) {
+  background-color: transparent !important;
+}
+
+/* Split-pane container stays transparent so each [data-tiling-pane] carries a single scrim (no double-darkening) */
+body[data-agy-dream="active"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* A. HOME / EMPTY CONVERSATION STATE (Showcase: bright, cinematic framing) */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-split-panes] [data-main-content-body]):has(.agy-home),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-split-panes] [data-main-content-body]):has(.agy-home),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:has(.agy-home) {
+  background-color: transparent !important;
+  background-image:
+    radial-gradient(
+      90% 70% at 50% 35%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 0.45)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 1.15)) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / calc(var(--dream-home-scrim, 0.24) * 0.55)) 0%,
+      transparent 34%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.18, calc(var(--dream-home-scrim, 0.24) * 1.65), 0.78)) 100%
+    ) !important;
+}
+
+/* Subtle halo behind Home greeting text for effortless contrast over luminous art */
+body[data-agy-dream="active"] .agy-home .home-greeting-title,
+body[data-agy-dream="active"] .agy-home h1 {
+  color: var(--foreground) !important;
+  text-shadow:
+    0 2px 18px rgb(var(--dream-bg-rgb, 13 9 20) / 0.92),
+    0 1px 4px rgb(var(--dream-bg-rgb, 13 9 20) / 0.95) !important;
+}
+
+body[data-agy-dream="active"] .agy-home p {
+  text-shadow:
+    0 1px 12px rgb(var(--dream-bg-rgb, 13 9 20) / 0.92),
+    0 1px 3px rgb(var(--dream-bg-rgb, 13 9 20) / 0.96) !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .agy-home .home-greeting-title,
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .agy-home h1,
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .agy-home p {
+  text-shadow:
+    0 1px 12px rgb(var(--dream-bg-rgb, 244 237 228) / 0.92),
+    0 1px 2px rgb(var(--dream-bg-rgb, 244 237 228) / 0.95) !important;
+}
+
+/* B. ACTIVE CONVERSATION / WORKING STATE (Focus: directional reading scrim) */
+/* Center-weighted reading column veil (default) */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not(:has(.agy-home)) {
+  background-color: transparent !important;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.12, calc(var(--dream-chat-scrim, 0.68) - 0.14), 0.90)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.20, calc(var(--dream-chat-scrim, 0.68) + 0.09), 0.95)) 24%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.22, calc(var(--dream-chat-scrim, 0.68) + 0.11), 0.96)) 76%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.12, calc(var(--dream-chat-scrim, 0.68) - 0.16), 0.90)) 100%
+    ) !important;
+}
+
+/* Left safe area (character on right) - covers both single pane and split tiling panes */
+body[data-agy-dream="active"][data-agy-dream-safe="left"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"][data-agy-dream-safe="left"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"][data-agy-dream-safe="left"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not(:has(.agy-home)) {
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.22, calc(var(--dream-chat-scrim, 0.68) + 0.14), 0.96)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.18, calc(var(--dream-chat-scrim, 0.68) + 0.04), 0.92)) 58%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.08, calc(var(--dream-chat-scrim, 0.68) - 0.24), 0.82)) 100%
+    ) !important;
+}
+
+/* Right safe area (character on left) - covers both single pane and split tiling panes */
+body[data-agy-dream="active"][data-agy-dream-safe="right"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"][data-agy-dream-safe="right"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+body[data-agy-dream="active"][data-agy-dream-safe="right"]:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not(:has(.agy-home)) {
+  background-image:
+    linear-gradient(
+      270deg,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.22, calc(var(--dream-chat-scrim, 0.68) + 0.14), 0.96)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.18, calc(var(--dream-chat-scrim, 0.68) + 0.04), 0.92)) 58%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.08, calc(var(--dream-chat-scrim, 0.68) - 0.24), 0.82)) 100%
+    ) !important;
+}
+
+/* Settings: calm single-layer veil in full-view mode, and ZERO double-stack inside .agy-dialog */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-main-content-body]:not([data-split-panes] [data-main-content-body]):has([data-testid="settings-main-scroller"]) {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.78, calc(var(--dream-chat-scrim, 0.68) + 0.16), 0.95)) !important;
+  background-image: none !important;
+}
+
+body[data-agy-dream="active"] .agy-dialog [data-testid="settings-main-scroller"],
+body[data-agy-dream="active"] [data-main-content-body] [data-testid="settings-main-scroller"] {
+  background: transparent !important;
+}
+
+body[data-agy-dream="active"] .agy-dialog [data-testid="settings-sidebar"] {
+  background: rgb(var(--dream-shell-rgb, 18 13 27) / 0.38) !important;
+  border-right: 1px solid var(--border) !important;
+}
+
+body[data-agy-dream="active"] [data-main-content-body] [data-testid="settings-sidebar"] {
+  background: rgb(var(--dream-shell-rgb, 18 13 27) / 0.45) !important;
+  border-right: 1px solid var(--border) !important;
+}
+
+/* Right Auxiliary Pane & Bottom Terminal: calm, crisp reading surface */
+body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-inset-shell [data-side-panel-body]:not([data-has-browser-hole="true"]),
+body[data-agy-dream="active"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body] > [data-testid="bottom-terminal-panel"],
+body[data-agy-dream="active"] [data-testid="bottom-terminal-panel"] {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.72, calc(var(--dream-chat-scrim, 0.68) + 0.16), 0.95)) !important;
+}
+
+body[data-agy-dream="active"] [data-testid="bottom-terminal-panel-sidebar"] {
+  background-color: rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.78, calc(var(--dream-chat-scrim, 0.68) + 0.18), 0.96)) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Messages, Markdown, Code Blocks, Composer & Overlays Craft
+   -------------------------------------------------------------------------- */
+
+/* User message bubble: warm obsidian surface + delicate hairline */
+body[data-agy-dream="active"] .agy-user-bubble {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.56, var(--dream-card-alpha, 0.80), 0.95)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px var(--glass-border),
+    0 10px 26px -12px rgb(0 0 0 / 0.46) !important;
+}
+
+body[data-agy-dream="active"] .agy-user-bubble.agy-user-bubble-tinted {
+  background-color: color-mix(
+    in oklab,
+    var(--primary) 13%,
+    rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.62, calc(var(--dream-card-alpha, 0.80) + 0.04), 0.96))
+  ) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.26),
+    0 10px 28px -12px rgb(0 0 0 / 0.50) !important;
+}
+
+/* Soft daylight shadows for Light presets */
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .agy-user-bubble {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px var(--glass-border),
+    0 6px 18px -10px rgb(30 22 16 / 0.14) !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .agy-user-bubble.agy-user-bubble-tinted {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px rgb(var(--dream-primary-rgb, 166 78 50) / 0.24),
+    0 6px 20px -10px rgb(30 22 16 / 0.16) !important;
+}
+
+/* Agent prose legibility guard over translucent veils */
+body[data-agy-dream="active"] [data-markdown-root],
+body[data-agy-dream="active"] [data-testid="agent-message-bubble"] {
+  color: var(--foreground) !important;
+}
+
+body[data-agy-dream="active"]:not([data-agy-dream-mode="light"]) [data-markdown-root] :is(p, li, h1, h2, h3, h4, td, th, blockquote) {
+  text-shadow: 0 1px 2px rgb(var(--dream-bg-rgb, 13 9 20) / 0.65) !important;
+}
+
+/* Code blocks & inline code: crisp contrast */
+body[data-agy-dream="active"] .code-block,
+body[data-agy-dream="active"] [data-markdown-root] pre {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20) / 0.86) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 12px !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .code-block,
+body[data-agy-dream="active"][data-agy-dream-mode="light"] [data-markdown-root] pre {
+  background-color: rgb(var(--dream-card-rgb, 250 245 238) / 0.90) !important;
+}
+
+body[data-agy-dream="active"] [data-markdown-root] :not(pre) > code {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.13) !important;
+  color: var(--code-foreground) !important;
+  border-radius: 5px !important;
+  padding: 0.1em 0.36em !important;
+}
+
+/* Artifact & tool cards */
+body[data-agy-dream="active"] .agy-card,
+body[data-agy-dream="active"] .artifact-card,
+body[data-agy-dream="active"] .agy-callout {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.62, var(--dream-card-alpha, 0.80), 0.94)) !important;
+  border-color: var(--card-border) !important;
+}
+
+/* Sculpted Composer: purposeful light frosted glass ONLY on this focal surface */
+body[data-agy-dream="active"] .surface-composer {
+  background-color: rgb(var(--dream-shell-rgb, 18 13 27) / clamp(0.56, calc(var(--dream-card-alpha, 0.80) - 0.04), 0.92)) !important;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.24),
+    0 0 0 1px var(--glass-border),
+    0 18px 44px -14px rgb(0 0 0 / 0.56) !important;
+}
+
+body[data-agy-dream="active"] .surface-composer > .surface-composer-card {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / clamp(0.66, calc(var(--dream-card-alpha, 0.80) + 0.06), 0.95)) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.16) !important;
+  backdrop-filter: blur(12px) saturate(1.16) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px var(--glass-border),
+    0 6px 20px -6px rgb(0 0 0 / 0.38) !important;
+}
+
+body[data-agy-dream="active"] .surface-composer:focus-within > .surface-composer-card {
+  box-shadow:
+    inset 0 1px 0 rgb(var(--dream-fg-rgb, 245 237 228) / 0.14),
+    0 0 0 1px rgb(var(--dream-primary-rgb, 240 148 70) / 0.44),
+    0 8px 26px -8px rgb(var(--dream-primary-rgb, 240 148 70) / 0.24) !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .surface-composer {
+  box-shadow:
+    inset 0 1px 2px rgb(30 22 16 / 0.04),
+    0 0 0 1px var(--glass-border),
+    0 12px 30px -12px rgb(30 22 16 / 0.16) !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .surface-composer > .surface-composer-card {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px var(--glass-border),
+    0 4px 14px -6px rgb(30 22 16 / 0.10) !important;
+}
+
+body[data-agy-dream="active"][data-agy-dream-mode="light"] .surface-composer:focus-within > .surface-composer-card {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 0 0 1px rgb(var(--dream-primary-rgb, 166 78 50) / 0.42),
+    0 6px 20px -8px rgb(var(--dream-primary-rgb, 166 78 50) / 0.18) !important;
+}
+
+/* Dialogs, Overlays, Menus, Toasts, Tips, Popovers: high-opacity clarity without double-painting nested listboxes */
+body[data-agy-dream="active"] .agy-dialog,
+body[data-agy-dream="active"] .agy-overlay,
+body[data-agy-dream="active"] .agy-takeover-card,
+body[data-agy-dream="active"] .agy-fastpick.surface-glass,
+body[data-agy-dream="active"] .quick-input-widget.surface-glass,
+body[data-agy-dream="active"] .compact-tooltip,
+body[data-agy-dream="active"] .agy-toast,
+body[data-agy-dream="active"] .agy-tip-card,
+body[data-agy-dream="active"] .typeahead-popover,
+body[data-agy-dream="active"] [role="menu"]:not(.agy-overlay [role="menu"]):not([role="menu"] [role="menu"]),
+body[data-agy-dream="active"] [role="listbox"]:not(.agy-dialog [role="listbox"]):not(.agy-overlay [role="listbox"]):not([role="dialog"] [role="listbox"]):not([role="listbox"] [role="listbox"]):not(.typeahead-popover [role="listbox"]) {
+  background-color: rgb(var(--dream-card-rgb, 25 19 38) / 0.96) !important;
+  border-color: var(--glass-border) !important;
+  color: var(--foreground) !important;
+}
+
+/* Warm-accented subtle scrollbars */
+body[data-agy-dream="active"] ::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.26) !important;
+  border-radius: 9999px !important;
+}
+
+body[data-agy-dream="active"] ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.48) !important;
+}
+
+/* Selection highlight */
+body[data-agy-dream="active"] ::selection {
+  background-color: rgb(var(--dream-primary-rgb, 240 148 70) / 0.30) !important;
+  color: var(--foreground) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. CRITICAL: Embedded Browser Hole Protection
+   Never paint wallpaper/scrim over Antigravity's native WebContentsView hole;
+   keep non-hole panes themed with aligned fixed wallpaper; preserve native
+   .browser-hole-opaque occlusion so underlying WebContentsView never bleeds.
+   -------------------------------------------------------------------------- */
+html[data-agy-dream="active"][data-has-browser-hole="true"],
+html[data-agy-dream="active"]:has(> body[data-has-browser-hole="true"]),
+html[data-agy-dream="active"]:has(> body[data-has-drawer-browser-hole="true"]),
+body[data-agy-dream="active"][data-has-browser-hole="true"],
+body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+body[data-agy-dream="active"][data-has-browser-hole="true"]::before,
+body[data-agy-dream="active"][data-has-drawer-browser-hole="true"]::before {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+/* Preserve native opaque occlusion masks when a WebContentsView hole is present */
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .browser-hole-opaque:not([data-has-browser-hole="true"]) {
+  background-color: var(--background) !important;
+}
+
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] .browser-hole-opaque:not([data-has-browser-hole="true"], [data-main-content-body] *, [data-side-panel-body] *),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] [data-side-panel-strip]:not([data-has-browser-hole="true"]),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset] [data-main-content-header]:not([data-has-browser-hole="true"]) {
+  background-color: var(--shell-canvas) !important;
+  background-image: none !important;
+}
+
+/* Keep remaining non-hole panes seamlessly themed with opaque base + aligned fixed artwork
+   (never apply over drawer browser holes where the drawer WebContentsView overlaps main content) */
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-testid="sidebar-split"] > :first-child:not([data-has-browser-hole="true"]),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) .agy-shell > aside:not([data-has-browser-hole="true"]) {
+  background-color: rgb(var(--dream-sidebar-rgb, 19 14 29)) !important;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgb(var(--dream-sidebar-rgb, 19 14 29) / var(--dream-sidebar-alpha, 0.78)) 0%,
+      rgb(var(--dream-bg-rgb, 13 9 20) / clamp(0.42, calc(var(--dream-sidebar-alpha, 0.78) + 0.08), 0.96)) 100%
+    ),
+    var(--dream-wallpaper) !important;
+  background-size: auto, cover !important;
+  background-position: center, var(--dream-focus-x, 50%) var(--dream-focus-y, 32%) !important;
+  background-attachment: scroll, fixed !important;
+  border-right: 1px solid var(--border) !important;
+}
+
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]):not(:has(.agy-home)),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not([data-has-browser-hole="true"]):not(:has(.agy-home)),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) .agy-inset-shell [data-side-panel-body]:not([data-has-browser-hole="true"]),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-side-panel-body]:not([data-has-browser-hole="true"]) {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  background-image:
+    linear-gradient(
+      rgb(var(--dream-bg-rgb, 13 9 20) / var(--dream-chat-scrim, 0.68)),
+      rgb(var(--dream-bg-rgb, 13 9 20) / var(--dream-chat-scrim, 0.68))
+    ),
+    var(--dream-wallpaper) !important;
+  background-size: auto, cover !important;
+  background-position: center, var(--dream-focus-x, 50%) var(--dream-focus-y, 32%) !important;
+  background-attachment: scroll, fixed !important;
+}
+
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]):has(.agy-home),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]):has(.agy-home),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not([data-has-browser-hole="true"]):has(.agy-home) {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+  background-image:
+    linear-gradient(
+      rgb(var(--dream-bg-rgb, 13 9 20) / var(--dream-home-scrim, 0.24)),
+      rgb(var(--dream-bg-rgb, 13 9 20) / var(--dream-home-scrim, 0.24))
+    ),
+    var(--dream-wallpaper) !important;
+  background-size: auto, cover !important;
+  background-position: center, var(--dream-focus-x, 50%) var(--dream-focus-y, 32%) !important;
+  background-attachment: scroll, fixed !important;
+}
+
+/* In split-pane mode with a browser hole in another pane, prevent Antigravity's native opaque
+   [data-tiling-pane] > [data-pane-id] linear-gradient from burying the non-hole pane's fallback wallpaper
+   (parent [data-tiling-pane] remains solid opaque behind the wallpaper, so no WebContentsView bleeds). */
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"]:not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not([data-has-browser-hole="true"]) > [data-pane-id]:not([data-has-browser-hole="true"]) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* High-specificity hole clearing: beats all scrim/surface rules for both standard & drawer holes */
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] [data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .browser-hole-ancestor[data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .agy-sheet[data-sheet-inset] [data-main-content-body][data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] .agy-inset-shell [data-side-panel-body][data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] [data-pane-id][data-has-browser-hole="true"],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-browser-hole="true"] [data-browser-hole]:not([data-browser-hole="false"]),
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] [data-testid="mobile-layout"].browser-hole-ancestor,
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] [data-testid="mobile-layout"] .browser-hole-ancestor,
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] .aux-drawer-backdrop,
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] .agy-sheet[data-sheet-inset] [data-main-content-body],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane],
+html[data-agy-dream="active"] body[data-agy-dream="active"][data-has-drawer-browser-hole="true"] .agy-inset-shell [data-side-panel-body] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. Alt+P Peek Mode (Unobstructed Artwork Showcase)
+   Only transition direct body children during an active Peek toggle so Base-UI
+   Portals, Dialogs, and Toasts are never saddled with permanent transitions.
+   -------------------------------------------------------------------------- */
+body[data-agy-dream="active"][data-agy-dream-peek-transition="true"] > :not(#agy-dream-studio-host):not(script):not(style),
+body[data-agy-dream="active"][data-agy-dream-peek="true"] > :not(#agy-dream-studio-host):not(script):not(style) {
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Peek explicitly re-shows full artwork (both opacity and visibility) even if a browser hole is open */
+html[data-agy-dream="active"][data-agy-dream-peek="true"],
+html[data-agy-dream="active"][data-agy-dream-peek="true"][data-has-browser-hole="true"],
+html[data-agy-dream="active"][data-agy-dream-peek="true"]:has(> body[data-has-browser-hole="true"]),
+html[data-agy-dream="active"][data-agy-dream-peek="true"]:has(> body[data-has-drawer-browser-hole="true"]),
+html[data-agy-dream="active"][data-agy-dream-peek="true"] body[data-agy-dream="active"],
+body[data-agy-dream="active"][data-agy-dream-peek="true"][data-has-browser-hole="true"],
+body[data-agy-dream="active"][data-agy-dream-peek="true"][data-has-drawer-browser-hole="true"] {
+  background-color: rgb(var(--dream-bg-rgb, 13 9 20)) !important;
+}
+
+html[data-agy-dream="active"][data-agy-dream-peek="true"] body[data-agy-dream="active"]::before,
+body[data-agy-dream="active"][data-agy-dream-peek="true"][data-has-browser-hole="true"]::before,
+body[data-agy-dream="active"][data-agy-dream-peek="true"][data-has-drawer-browser-hole="true"]::before,
+body[data-agy-dream="active"][data-agy-dream-peek="true"]::before {
+  filter: brightness(1) saturate(1.04) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+html[data-agy-dream="active"][data-agy-dream-peek="true"] body > :not(#agy-dream-studio-host):not(script):not(style),
+body[data-agy-dream="active"][data-agy-dream-peek="true"] > :not(#agy-dream-studio-host):not(script):not(style) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Accessibility: Reduced Motion & Reduced Transparency
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body[data-agy-dream="active"]::before,
+  body[data-agy-dream="active"] .agy-sidebar-row,
+  body[data-agy-dream="active"] > :not(#agy-dream-studio-host) {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .surface-composer > .surface-composer-card,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .surface-composer,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-user-bubble,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-user-bubble.agy-user-bubble-tinted,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-card,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .artifact-card,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-callout,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-dialog,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-overlay,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-toast,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .agy-tip-card,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] .typeahead-popover {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: var(--card) !important;
+  }
+
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) [data-testid="sidebar-split"] > :first-child:not([data-has-browser-hole="true"]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) .agy-shell > aside:not([data-has-browser-hole="true"]) {
+    background: var(--sidebar) !important;
+  }
+
+  html[data-agy-dream="active"] body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) [data-main-content-header],
+  html[data-agy-dream="active"] body[data-agy-dream="active"]:not([data-has-browser-hole="true"]) .agy-titlebar,
+  html[data-agy-dream="active"] body[data-agy-dream="active"] [data-testid="bottom-terminal-panel-sidebar"] {
+    background: var(--shell) !important;
+  }
+
+  html[data-agy-dream="active"] body[data-agy-dream="active"] [data-testid="bottom-terminal-panel"] {
+    background-color: var(--background) !important;
+  }
+
+  /* High specificity so reduced-transparency cleanly overrides safe="left"/"right", Home, and non-hole fallback wallpaper
+     while NEVER painting over actual [data-has-browser-hole="true"] / drawer browser holes. */
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode][data-agy-dream-safe]:not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) .agy-sheet[data-sheet-inset] [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode][data-agy-dream-safe]:not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) [data-main-content-body]:not([data-has-browser-hole="true"]):not([data-split-panes] [data-main-content-body]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode][data-agy-dream-safe]:not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not([data-has-browser-hole="true"]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]:not([data-has-browser-hole="true"]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) .agy-inset-shell [data-side-panel-body]:not([data-has-browser-hole="true"]),
+  html[data-agy-dream="active"][data-agy-dream-mode] body[data-agy-dream="active"][data-agy-dream-mode]:not([data-has-drawer-browser-hole="true"]) [data-side-panel-body]:not([data-has-browser-hole="true"]) {
+    background-color: var(--background) !important;
+    background-image: none !important;
+  }
+}

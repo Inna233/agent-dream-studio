@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "activePreset": "demo-midnight-amber",
+  "showCornerTrigger": true,
+  "cdpPort": 19222,
+  "titlesPath": "",
+  "galleryRoots": [],
+  "realesrganDir": "",
+  "overrides": {}
+}
