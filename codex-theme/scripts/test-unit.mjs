@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,7 @@ const { isCodexUiUrl, encodePowerShellCommand } = require('../engine/cdp-control
 const {
   chooseFreeLoopbackPort,
   resolveCodexExecutable,
+  resolveDefaultCodexUserDataDir,
   parseArgs,
   waitForRelaunchOrExit,
   commandLineHasProfile,
@@ -617,6 +618,120 @@ await test('PowerShell EncodedCommand + UTF-8 Base64 preserves Chinese paths & -
     } else {
       fs.writeFileSync(logPath, prevLog, 'utf8');
     }
+  }
+});
+
+await test('singleton-bridge.ps1 supports STANDBY -> ACTIVE lock handoff and exits instantaneously when parent dies', async () => {
+  const parsedA = parseArgs(['--no-singleton-bridge']);
+  assert.equal(parsedA.noSingletonBridge, true);
+  assert.equal(parsedA.hasExplicitProfile, false);
+  const parsedB = parseArgs(['--profile', 'C:\\tmp\\p', '--singleton-bridge-dir', 'C:\\tmp\\d']);
+  assert.equal(parsedB.hasExplicitProfile, true);
+  assert.equal(parsedB.singletonBridgeDir, path.resolve('C:\\tmp\\d'));
+
+  const defDir = resolveDefaultCodexUserDataDir();
+  assert.ok(defDir && defDir.toLowerCase().endsWith(path.join('codex', 'web', 'codex')), `Unexpected default Codex userData dir: ${defDir}`);
+
+  // Verify singleton-bridge.ps1 has UTF-8 BOM + strict CRLF
+  const bridgeScript = path.join(THEME_ROOT, 'scripts', 'singleton-bridge.ps1');
+  const raw = fs.readFileSync(bridgeScript);
+  assert.ok(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf, 'singleton-bridge.ps1 must have UTF-8 BOM');
+  const txt = raw.toString('utf8');
+  assert.ok(!/(?<!\r)\n/.test(txt), 'singleton-bridge.ps1 must use CRLF line endings');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-bridge-unit-'));
+  const simDef = path.join(tmp, 'sim-default');
+  const simDream = path.join(tmp, 'sim-dream');
+  fs.mkdirSync(simDef, { recursive: true });
+  fs.mkdirSync(simDream, { recursive: true });
+
+  // 1. Spawn a dummy parent node process and a dummy locker holding simDef/lockfile exclusively
+  const dummyParent = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
+  const lockerScript = `
+    $fs = [IO.File]::Open('${path.join(simDef, 'lockfile').replace(/'/g, "''")}', [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    Write-Output 'LOCKED'
+    [Console]::Out.Flush()
+    Start-Sleep -Seconds 30
+    $fs.Dispose()
+  `;
+  const dummyLocker = spawn('powershell.exe', ['-NoProfile', '-Command', lockerScript], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let bridge = null;
+  try {
+    // Wait for locker to acquire exclusive lock
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Locker timeout')), 8000);
+      dummyLocker.stdout.on('data', (d) => {
+        if (d.toString().includes('LOCKED')) {
+          clearTimeout(t);
+          resolve();
+        }
+      });
+    });
+
+    // 2. Start singleton-bridge.ps1 while lockfile is held -> MUST enter STANDBY without error
+    let bridgeOut = '';
+    let bridgeExited = false;
+    let bridgeCode = null;
+    bridge = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        bridgeScript,
+        '-DefaultUserDataDir',
+        simDef,
+        '-DreamUserDataDir',
+        simDream,
+        '-ParentPid',
+        String(dummyParent.pid),
+      ],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    bridge.stdout.on('data', (d) => { bridgeOut += d.toString('utf8'); });
+    bridge.once('close', (code) => { bridgeExited = true; bridgeCode = code; });
+
+    const waitUntil = async (fn, ms = 10000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (fn()) return true;
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      return false;
+    };
+
+    assert.equal(await waitUntil(() => bridgeOut.includes('[BRIDGE] STANDBY')), true, `Expected STANDBY, got: ${bridgeOut}`);
+
+    // 3. Kill dummy locker -> bridge MUST automatically acquire lock and log ACTIVE!
+    try { execFileSync('taskkill', ['/PID', String(dummyLocker.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    assert.equal(await waitUntil(() => bridgeOut.includes('[BRIDGE] ACTIVE'), 8000), true, `Expected ACTIVE after lock release, got: ${bridgeOut}`);
+
+    // 4. Kill dummy parent -> bridge MUST exit cleanly with code 0 & release lockfile immediately!
+    try { execFileSync('taskkill', ['/PID', String(dummyParent.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    assert.equal(await waitUntil(() => bridgeExited, 6000), true, `Bridge did not auto-exit when parent died: ${bridgeOut}`);
+    assert.equal(bridgeCode, 0, `Expected bridge exit code 0, got ${bridgeCode}`);
+    assert.ok(bridgeOut.includes('[BRIDGE] STOPPED'), `Expected STOPPED log, got: ${bridgeOut}`);
+
+    // Confirm lockfile is now free by opening exclusively
+    const unlockedOut = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `$fs = [IO.File]::Open('${path.join(simDef, 'lockfile').replace(/'/g, "''")}', [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $fs.Dispose(); Write-Output 'FREE'`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    ).trim();
+    assert.equal(unlockedOut, 'FREE', 'lockfile must be unlocked immediately after bridge exits');
+  } finally {
+    try { execFileSync('taskkill', ['/PID', String(dummyLocker.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    try { execFileSync('taskkill', ['/PID', String(dummyParent.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    if (bridge && bridge.exitCode === null) {
+      try { execFileSync('taskkill', ['/PID', String(bridge.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
   }
 });
 

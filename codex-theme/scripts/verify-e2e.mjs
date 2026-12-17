@@ -29,7 +29,7 @@ const OUT_DIR = process.argv[2]
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const { createCdpController, httpGetJson } = require('../engine/cdp-controller');
-const { chooseFreeLoopbackPort } = await import('./launch-codex-dream.mjs');
+const { chooseFreeLoopbackPort, resolveCodexExecutable } = await import('./launch-codex-dream.mjs');
 
 const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
@@ -1001,9 +1001,11 @@ async function runPartBRealCodexLive() {
   const tag = `codex-dream-live-e2e-${Date.now()}`;
   const tmpDir = path.join(os.tmpdir(), tag);
   const isoProfile = path.join(tmpDir, 'profile');
+  const isoSimDefault = path.join(tmpDir, 'sim-default-userdata');
   const isoCodexHome = path.join(tmpDir, 'codex-home');
   const isoThemeRoot = createIsolatedThemeRoot();
   fs.mkdirSync(isoProfile, { recursive: true });
+  fs.mkdirSync(isoSimDefault, { recursive: true });
   fs.mkdirSync(isoCodexHome, { recursive: true });
 
   const cdpPort = await chooseFreeLoopbackPort(19460);
@@ -1031,6 +1033,8 @@ async function runPartBRealCodexLive() {
       isoProfile,
       '--codex-home',
       isoCodexHome,
+      '--singleton-bridge-dir',
+      isoSimDefault,
       '--relaunch-grace-ms',
       '2200',
     ],
@@ -1167,7 +1171,46 @@ async function runPartBRealCodexLive() {
       baselineCheck.officialCodexCount,
       `Internal codex.exe MUST NOT be miscounted as officialCodexCount (got ${checkJson.officialCodexCount}, baseline=${baselineCheck.officialCodexCount})`,
     );
-    console.log(`  [PASS] 10. Real Store Codex (${liveState.origin}, mounted=${liveState.mountedSurface}) themed with visible Blob wallpaper, 5 presets, accurate process count`);
+    console.log(`  [PASS] 10. Real Store Codex (${liveState.origin}, mounted=${liveState.mountedSurface}) themed with visible Blob wallpaper, ${liveState.presetCount} presets, accurate process count`);
+
+    // 10b. Simulate Windows WpnUserService toast-click (`type=click&tag=...`) against isoSimDefault:
+    // Singleton Relay Bridge MUST intercept, forward to Dream Codex, and make the stray process exit 0 with ZERO stray window!
+    const bridgeLogPath = path.join(isoThemeRoot, 'cache', 'launcher.log');
+    const bridgeActive = await waitForCondition(
+      () => fs.existsSync(bridgeLogPath) && fs.readFileSync(bridgeLogPath, 'utf8').includes('[BRIDGE] ACTIVE'),
+      10000,
+      150,
+    );
+    assert.equal(bridgeActive, true, 'Singleton Relay Bridge must report [BRIDGE] ACTIVE');
+
+    const codexAliasExe = resolveCodexExecutable();
+    let strayExited = false;
+    let strayCode = null;
+    const strayProc = spawn(
+      codexAliasExe,
+      [`--user-data-dir=${isoSimDefault}`, 'type=click&tag=5874597877936411229'],
+      { windowsHide: true, stdio: 'ignore', env: { ...process.env, CODEX_HOME: isoCodexHome } },
+    );
+    strayProc.once('exit', (code) => {
+      strayExited = true;
+      strayCode = code;
+    });
+    const strayDone = await waitForCondition(() => strayExited, 8000, 100);
+    if (!strayDone) {
+      try { execFileSync('taskkill', ['/PID', String(strayProc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    }
+    assert.equal(strayDone, true, 'Stray toast-click ChatGPT.exe MUST exit promptly instead of opening a second white Codex window');
+    assert.equal(strayCode, 0, `Stray toast-click ChatGPT.exe must exit with code 0, got ${strayCode}`);
+    const bridgeForwarded = await waitForCondition(
+      () => {
+        const logTxt = fs.readFileSync(bridgeLogPath, 'utf8');
+        return logTxt.includes('[BRIDGE] FORWARDED') && logTxt.includes('sendOk=1') && logTxt.includes('fwdResult=1') && logTxt.includes('5874597877936411229');
+      },
+      4000,
+      100,
+    );
+    assert.equal(bridgeForwarded, true, 'Singleton Relay Bridge must forward type=click&tag=... to Dream Codex with sendOk=1 fwdResult=1');
+    console.log('  [PASS] 10b. Singleton Relay Bridge intercepted simulated WpnUserService toast click & forwarded to Dream (stray exited code=0)');
 
     // Capture REAL mounted Codex Desktop screenshot (with Dream Studio drawer open; skip gracefully if occluded)
     await sendInspect('Runtime.evaluate', {
@@ -1198,7 +1241,26 @@ async function runPartBRealCodexLive() {
 
     const endStatus = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
     assert.equal(endStatus.running, false, 'runtime-status.json must mark running=false after exit');
-    console.log('  [PASS] 11. Launcher auto-exited cleanly (exitCode=0, running=false) after real Codex closed');
+
+    // Verify Singleton Relay Bridge also exited cleanly and released isoSimDefault\lockfile!
+    const lockReleased = await waitForCondition(() => {
+      try {
+        const out = execFileSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-Command',
+            `$fs = [IO.File]::Open('${path.join(isoSimDefault, 'lockfile').replace(/'/g, "''")}', [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $fs.Dispose(); Write-Output 'UNLOCKED'`,
+          ],
+          { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+        ).trim();
+        return out === 'UNLOCKED';
+      } catch {
+        return false;
+      }
+    }, 5000, 150);
+    assert.equal(lockReleased, true, 'Singleton Relay Bridge must exit & release default lockfile immediately after Codex Dream closes');
+    console.log('  [PASS] 11. Launcher & Singleton Relay Bridge auto-exited cleanly (exitCode=0, lockfile released) after real Codex closed');
   } finally {
     if (inspectWs) {
       try {
@@ -1308,6 +1370,7 @@ async function runPartCRelaunchPersistence() {
       [
         path.join(REAL_THEME_ROOT, 'scripts', 'launch-codex-dream.mjs'),
         '--attach-only',
+        '--no-singleton-bridge',
         '--allow-test-urls',
         '--port',
         String(cdpPort),

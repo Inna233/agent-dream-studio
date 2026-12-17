@@ -19,6 +19,7 @@
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-shortcut.ps1 -Uninstall
   ```
 - **应用内重启 / 更新自动续连**：当 Codex 内部触发更新重启（`app.relaunch()`）、刷新（`Ctrl+R`）或从系统托盘重新打开窗口时，启动器内置重启宽限自动重连机制（默认 12 秒），自动重新注入主题与 Dream Studio；彻底退出 Codex 后 ~3 秒内自动干净退出，保持**零常驻后台**。
+- **防止系统通知 / `codex://` 触发额外原版白窗（Singleton Relay Bridge）**：Chromium 136+ 要求 CDP 使用独立 `--user-data-dir`，因此过去点击 Codex 的 Windows 系统通知（`WpnUserService` `type=click&tag=...`）或 `codex://` 链接时，Windows 会额外拉起一个原版白底 Codex 并引发「已在另一个应用中打开」冲突。现已内置零侵入单实例转发桥（`scripts/singleton-bridge.ps1`）：在 Dream 运行期间自动接管默认目录的 `Chrome_MessageWindow` 单实例转发，把通知点击与深链直接路由回 Dream 窗口；若原版 Codex 已在运行则自动礼让待机，Dream 退出瞬间由内核立刻释放锁与消息窗口（可用 `--no-singleton-bridge` 关闭）。
 - **避免「已在另一个应用中打开」提示**：若曾打开原版非 CDP Codex（含最小化在系统托盘中的原版进程），请先退出原版 Codex，或传 `--replace-official` 显式接管后日常统一点击 `Codex Dream` 快捷方式启动。
 - 如需手动仅关闭由 Dream Studio 启动的 Codex 实例（绝不干扰官方未加 CDP 的 Codex）：双击 **[Stop-Codex-Dream.bat](./Stop-Codex-Dream.bat)**。
 
@@ -83,6 +84,7 @@ codex-theme/
 ├── presets/                    # 预置示例主题（与 antigravity-theme 100% 通用）
 ├── scripts/
 │   ├── launch-codex-dream.mjs  # 单进程启动与 CDP 注入入口
+│   ├── singleton-bridge.ps1    # 零侵入单实例转发桥（拦截通知点击与深链，防止另起原版白窗）
 │   ├── launch-hidden.ps1       # 隐藏启动与就绪检测辅助脚本
 │   ├── launch-silent.vbs       # 零黑窗闪屏启动包装器
 │   ├── install-shortcut.ps1    # 桌面/开始菜单快捷方式安装与自动提取图标脚本

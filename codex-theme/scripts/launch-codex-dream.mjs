@@ -31,12 +31,15 @@ export function parseArgs(argv) {
     port: null,
     strictPort: false,
     profile: path.join(THEME_ROOT, 'profile'),
+    hasExplicitProfile: false,
     codexExe: null,
     codexHome: null,
     attachOnly: false,
     activateExisting: false,
     replaceOfficial: false,
     relaunchGraceMs: null,
+    noSingletonBridge: false,
+    singletonBridgeDir: null,
     stop: false,
     check: false,
     allowTestUrls: false,
@@ -50,6 +53,7 @@ export function parseArgs(argv) {
       opts.strictPort = true;
     } else if (a === '--profile' && argv[i + 1]) {
       opts.profile = path.resolve(argv[++i]);
+      opts.hasExplicitProfile = true;
     } else if (a === '--codex-exe' && argv[i + 1]) {
       opts.codexExe = path.resolve(argv[++i]);
     } else if (a === '--codex-home' && argv[i + 1]) {
@@ -65,6 +69,10 @@ export function parseArgs(argv) {
       if (Number.isFinite(n) && n >= 0 && n <= 60000) {
         opts.relaunchGraceMs = Math.round(n);
       }
+    } else if (a === '--no-singleton-bridge') {
+      opts.noSingletonBridge = true;
+    } else if (a === '--singleton-bridge-dir' && argv[i + 1]) {
+      opts.singletonBridgeDir = path.resolve(argv[++i]);
     } else if (a === '--stop') {
       opts.stop = true;
     } else if (a === '--check') {
@@ -76,6 +84,99 @@ export function parseArgs(argv) {
     }
   }
   return opts;
+}
+
+export function resolveDefaultCodexUserDataDir(explicitDir = null) {
+  if (explicitDir) return path.resolve(explicitDir);
+  const appData = process.env.APPDATA || '';
+  if (!appData) return null;
+  return path.join(appData, 'Codex', 'web', 'Codex');
+}
+
+function resolveDefaultCodexUserDataDirAsync(explicitDir = null) {
+  if (explicitDir) return Promise.resolve(path.resolve(explicitDir));
+  const appData = process.env.APPDATA || '';
+  if (!appData) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "$p = Get-AppxPackage -Name '*Codex*' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { $ini = Join-Path $p.InstallLocation 'app\\resources\\owl-app.ini'; if (Test-Path $ini) { Get-Content $ini -Raw } }",
+      ],
+      { encoding: 'utf8', timeout: 3000, windowsHide: true },
+      (_err, stdout) => {
+        let dirName = 'Codex';
+        const m = String(stdout || '').match(/^\s*UserDataDirectoryName\s*=\s*([^\r\n]+)/im);
+        if (m && m[1] && m[1].trim()) dirName = m[1].trim();
+        resolve(path.join(appData, dirName, 'web', dirName));
+      },
+    );
+  });
+}
+
+function startSingletonBridge({ defaultUserDataDir, dreamUserDataDir, logger }) {
+  if (process.platform !== 'win32' || !defaultUserDataDir || !dreamUserDataDir) return null;
+  const normDef = path.resolve(defaultUserDataDir);
+  const normDream = path.resolve(dreamUserDataDir);
+  if (normDef.toLowerCase() === normDream.toLowerCase()) return null;
+
+  const bridgeScript = path.join(__dirname, 'singleton-bridge.ps1');
+  if (!fs.existsSync(bridgeScript)) return null;
+
+  let stopped = false;
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      bridgeScript,
+      '-DefaultUserDataDir',
+      normDef,
+      '-DreamUserDataDir',
+      normDream,
+      '-ParentPid',
+      String(process.pid),
+    ],
+    {
+      cwd: THEME_ROOT,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+
+  let stdoutBuf = '';
+  child.stdout?.on('data', (chunk) => {
+    stdoutBuf += chunk.toString('utf8');
+    const lines = stdoutBuf.split(/\r?\n/);
+    stdoutBuf = lines.pop() || '';
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed) logger.log(trimmed);
+    }
+  });
+  child.stderr?.on('data', (chunk) => {
+    const msg = chunk.toString('utf8').trim();
+    if (msg && !stopped) logger.warn(`[BRIDGE stderr] ${msg.slice(0, 240)}`);
+  });
+  child.once('error', (err) => {
+    if (!stopped) logger.warn(`[BRIDGE] Failed to start singleton relay: ${err.message}`);
+  });
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    try {
+      if (child.exitCode === null && !child.killed) {
+        child.kill();
+      }
+    } catch {}
+  };
+
+  return { child, stop };
 }
 
 export function isPortFree(port, host = '127.0.0.1') {
@@ -738,6 +839,7 @@ async function main() {
     child = null,
   }) => {
     let controller = null;
+    let singletonBridge = null;
     let currentCodexPid = initialCodexPid || null;
     let exiting = false;
     let reconnecting = false;
@@ -757,6 +859,12 @@ async function main() {
     const shutdown = (reason, code = 0) => {
       if (exiting) return;
       exiting = true;
+      if (singletonBridge) {
+        try {
+          singletonBridge.stop();
+        } catch {}
+        singletonBridge = null;
+      }
       logger.log(`Codex Dream Studio exiting (${reason}). Zero background processes remaining.`);
       if (controller) {
         try {
@@ -872,6 +980,30 @@ async function main() {
     process.once('SIGTERM', () => shutdown('SIGTERM', 0));
 
     const info = await connectController();
+
+    // Prevent Windows Toast notification clicks (WpnUserService `type=click&tag=...`),
+    // `codex://` deep links, Explorer context menu, or Start Menu clicks from spawning
+    // a stray unthemed official Codex instance on the default user-data-dir!
+    // Automatic default-dir bridging ONLY engages on real production Codex launches using
+    // the standard Dream profile (never --attach-only, --allow-test-urls, custom --profile,
+    // non-Codex test executables, or CODEX_DREAM_THEME_ROOT overrides), while explicit
+    // --singleton-bridge-dir opts in for isolated E2E testing.
+    const autoBridgeAllowed =
+      !opts.attachOnly &&
+      !opts.allowTestUrls &&
+      !opts.hasExplicitProfile &&
+      !process.env.CODEX_DREAM_THEME_ROOT &&
+      watchProcessTree;
+    if (!opts.noSingletonBridge && (opts.singletonBridgeDir || autoBridgeAllowed)) {
+      void resolveDefaultCodexUserDataDirAsync(opts.singletonBridgeDir).then((defaultDir) => {
+        if (exiting || !defaultDir) return;
+        singletonBridge = startSingletonBridge({
+          defaultUserDataDir: defaultDir,
+          dreamUserDataDir: profileDir,
+          logger,
+        });
+      });
+    }
 
     // Attach child exit hook ONLY after initial connect succeeds so startup app.relaunch()
     // cannot abort initialization with "Controller closed".
