@@ -363,6 +363,38 @@ await test('gallery.js deduplicates duplicate titles favoring higher resolution 
   }
 });
 
+await test('gallery.js classifies mixed landscape/portrait images in a plain user folder by real aspect ratio', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-mixed-gal-'));
+  try {
+    const userFolder = path.join(tmp, 'MyCompanyPack');
+    fs.mkdirSync(userFolder, { recursive: true });
+    // Synthesize minimal valid PNG headers (>4096 bytes) for 2560x1440 landscape & 1080x1920 portrait
+    const makePng = (w, h) => {
+      const buf = Buffer.alloc(5000, 0);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+      buf.writeUInt32BE(13, 8);
+      buf.write('IHDR', 12, 'ascii');
+      buf.writeUInt32BE(w, 16);
+      buf.writeUInt32BE(h, 20);
+      return buf;
+    };
+    fs.writeFileSync(path.join(userFolder, 'wide-scene.png'), makePng(2560, 1440));
+    fs.writeFileSync(path.join(userFolder, 'tall-hero.png'), makePng(1080, 1920));
+
+    const gm = createGalleryManager({ themeRoot: tmp });
+    const items = gm.scanGallery({ titlesPath: '', galleryRoots: [userFolder] });
+    assert.equal(items.length, 2, 'Both landscape and portrait images must be scanned');
+    const wide = items.find((i) => i.name === 'wide-scene');
+    const tall = items.find((i) => i.name === 'tall-hero');
+    assert.equal(wide?.orientation, 'landscape', '2560x1440 must be classified landscape');
+    assert.equal(tall?.orientation, 'portrait', '1080x1920 must be classified portrait even outside portraits/');
+    assert.equal(wide?.groupLabel, 'MyCompanyPack', 'Original folder casing should be preserved');
+    assert.equal(wide?.relPath, 'wide-scene.png', 'Non-library folders must not fabricate library/ prefix');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 await test('presets.js enforces containment, refuses deleting last preset, and creates/deletes in isolation', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-preset-test-'));
   try {

@@ -101,9 +101,11 @@ function createGalleryManager({ themeRoot }) {
         if (st.size < 4096 || st.size > 40 * 1024 * 1024) continue;
 
         const id = crypto.createHash('sha256').update(realKey).digest('hex').slice(0, 16);
+        const parentIsLib = path.basename(path.dirname(rootLabel)).toLowerCase() === 'library';
         const relFromLib = path.relative(path.dirname(rootLabel), real).replace(/\\/g, '/');
-        const relPath = `library/${relFromLib}`;
-        const group = path.basename(path.dirname(real)).toLowerCase();
+        const relPath = parentIsLib ? `library/${relFromLib}` : path.relative(rootLabel, real).replace(/\\/g, '/');
+        const rawGroup = path.basename(path.dirname(real));
+        const group = rawGroup.toLowerCase();
         const rootBase = path.basename(rootLabel).toLowerCase();
         const category =
           rootBase === 'portraits'
@@ -119,9 +121,9 @@ function createGalleryManager({ themeRoot }) {
           tierFromDims(width, height) ||
           (/4k|3840/i.test(stem) ? '4K' : /2560|2k/i.test(stem) ? '2K' : '');
         const focus = Array.isArray(meta.focus) && meta.focus.length === 2 ? meta.focus : null;
-        const groupLabel = CHAR_LABELS[group] || group;
+        const groupLabel = CHAR_LABELS[group] || rawGroup;
         const title = meta.title || `${groupLabel} · ${stem.replace(/[-_]+/g, ' ')}`;
-        const sharedThumbPath = resolveSharedThumbPath(rootLabel, relPath, category);
+        const sharedThumbPath = resolveSharedThumbPath(rootLabel, `library/${relFromLib}`, category);
 
         items.push({
           id,

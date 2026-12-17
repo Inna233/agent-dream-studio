@@ -99,6 +99,54 @@ function showWindowsFileDialog() {
   });
 }
 
+function showWindowsFolderDialog() {
+  return new Promise((resolve) => {
+    const psScript = [
+      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+      'Add-Type -AssemblyName System.Windows.Forms',
+      '$owner = New-Object System.Windows.Forms.Form',
+      '$owner.TopMost = $true',
+      '$owner.ShowInTaskbar = $false',
+      '$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen',
+      '$owner.WindowState = [System.Windows.Forms.FormWindowState]::Minimized',
+      '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+      "$dlg.Description = '选择本地壁纸文件夹'",
+      '$dlg.ShowNewFolderButton = $false',
+      'try {',
+      '  if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.SelectedPath) {',
+      '    $bytes = [System.Text.Encoding]::UTF8.GetBytes($dlg.SelectedPath)',
+      '    Write-Output ([Convert]::ToBase64String($bytes))',
+      '  }',
+      '} finally {',
+      '  $dlg.Dispose()',
+      '  $owner.Dispose()',
+      '}',
+    ].join('\n');
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-STA', '-EncodedCommand', encodePowerShellCommand(psScript)],
+      { timeout: 120000, windowsHide: true },
+      (err, stdout) => {
+        if (err) {
+          resolve(null);
+          return;
+        }
+        const b64 = String(stdout || '').trim();
+        if (!b64) {
+          resolve(null);
+          return;
+        }
+        try {
+          const picked = Buffer.from(b64, 'base64').toString('utf8').trim();
+          resolve(picked || null);
+        } catch {
+          resolve(null);
+        }
+      },
+    );
+  });
+}
+
 /**
  * Browser-level CDP controller for Codex Dream Studio.
  * Zero npm dependencies (uses Node.js 24 built-in global WebSocket).
@@ -615,6 +663,54 @@ function createCdpController({
         presetMgr.saveConfig(cur);
         await broadcastRefresh();
         await respond(true, { ok: true, preset: manifest });
+        return;
+      }
+
+      if (method === 'addGalleryRoot') {
+        let folderPath = '';
+        if (typeof params.folderPath === 'string' && params.folderPath.trim()) {
+          folderPath = path.resolve(params.folderPath.trim());
+        } else {
+          const picked = await showWindowsFolderDialog();
+          if (!picked) {
+            await respond(true, { ok: false, canceled: true });
+            return;
+          }
+          folderPath = path.resolve(picked);
+        }
+        if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
+          await respond(false, 'Selected folder does not exist');
+          return;
+        }
+        const cur = presetMgr.loadConfig();
+        const existing = Array.isArray(cur.galleryRoots) ? cur.galleryRoots : [];
+        const normTarget = folderPath.toLowerCase();
+        if (!existing.some((r) => path.resolve(String(r)).toLowerCase() === normTarget)) {
+          cur.galleryRoots = [...existing, folderPath];
+          presetMgr.saveConfig(cur);
+          await broadcastRefresh();
+        }
+        await respond(true, { ok: true, added: folderPath, galleryRoots: cur.galleryRoots });
+        return;
+      }
+
+      if (method === 'removeGalleryRoot') {
+        const rawTarget = typeof params.rootPath === 'string' ? params.rootPath.trim() : '';
+        if (!rawTarget) {
+          await respond(false, 'Missing rootPath');
+          return;
+        }
+        const normTarget = path.resolve(rawTarget).toLowerCase();
+        const cur = presetMgr.loadConfig();
+        const existing = Array.isArray(cur.galleryRoots) ? cur.galleryRoots : [];
+        cur.galleryRoots = existing.filter(
+          (r) =>
+            String(r).toLowerCase() !== rawTarget.toLowerCase() &&
+            path.resolve(String(r)).toLowerCase() !== normTarget,
+        );
+        presetMgr.saveConfig(cur);
+        await broadcastRefresh();
+        await respond(true, { ok: true, galleryRoots: cur.galleryRoots });
         return;
       }
 

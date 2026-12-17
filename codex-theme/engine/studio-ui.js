@@ -77,6 +77,8 @@
     galleryLoaded: false,
     galleryLoading: false,
     galleryError: '',
+    galleryRoots: [],
+    addingFolder: false,
     galleryItems: [],
     galleryCategory: 'all', // 'all' | 'wallpapers' | 'portraits'
     galleryGroup: 'all',
@@ -419,7 +421,12 @@
 
   function syncState(data) {
     if (!data) return;
-    if (data.config) state.config = data.config;
+    if (data.config) {
+      state.config = data.config;
+      if (Array.isArray(data.config.galleryRoots)) {
+        state.galleryRoots = data.config.galleryRoots;
+      }
+    }
     if (Array.isArray(data.presets)) state.presets = data.presets;
     if (data.activeId !== undefined) state.activeId = data.activeId;
     if (data.activeWallpaperHash !== undefined) state.activeWallpaperHash = data.activeWallpaperHash;
@@ -563,6 +570,7 @@
     try {
       const data = await rpcCall('getGallery', {}, 25000);
       state.galleryItems = Array.isArray(data?.items) ? data.items : [];
+      if (Array.isArray(data?.roots)) state.galleryRoots = data.roots;
       state.galleryLoaded = true;
       state.galleryError = '';
       if (
@@ -1090,6 +1098,7 @@
     }
 
     .seg {
+      flex-shrink: 0;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 4px;
@@ -1114,6 +1123,7 @@
     }
 
     .search-input {
+      flex-shrink: 0;
       width: 100%;
       height: 32px;
       padding: 0 11px;
@@ -1125,7 +1135,51 @@
       outline: none;
     }
     .search-input:focus { border-color: var(--st-accent); }
+    .gallery-actions {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .folder-chips {
+      flex-shrink: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .folder-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      padding: 3px 6px 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--st-border-soft);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--st-muted);
+      font: 500 10.5px/1.2 inherit;
+    }
+    .folder-chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 150px;
+    }
+    .folder-chip-rm {
+      border: 0;
+      background: transparent;
+      color: var(--st-muted);
+      font: 600 12px/1 inherit;
+      cursor: pointer;
+      padding: 0 2px;
+      border-radius: 4px;
+    }
+    .folder-chip-rm:hover {
+      color: #ff9ab0;
+      background: rgba(255, 90, 120, 0.16);
+    }
     .pill-row {
+      flex-shrink: 0;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -1327,11 +1381,24 @@
       .replace(/"/g, '&quot;');
   }
 
+  function isPortraitItem(item) {
+    if (item?.orientation === 'portrait') return true;
+    if (item?.orientation === 'landscape' || item?.orientation === 'square') return false;
+    return item?.category === 'portraits';
+  }
+
+  function formatFolderChipLabel(rootPath) {
+    const clean = String(rootPath || '').replace(/[\\/]+$/, '');
+    const parts = clean.split(/[\\/]+/).filter(Boolean);
+    if (parts.length <= 1) return clean || rootPath;
+    return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
+  }
+
   function getFilteredGallery() {
     const q = state.galleryQuery.trim().toLowerCase();
     return state.galleryItems.filter((item) => {
-      if (state.galleryCategory === 'wallpapers' && item.category === 'portraits') return false;
-      if (state.galleryCategory === 'portraits' && item.category !== 'portraits') return false;
+      if (state.galleryCategory === 'wallpapers' && isPortraitItem(item)) return false;
+      if (state.galleryCategory === 'portraits' && !isPortraitItem(item)) return false;
       if (state.galleryGroup !== 'all' && item.group !== state.galleryGroup) return false;
       if (q) {
         const hay = [
@@ -1370,9 +1437,13 @@
           return `<div style="color:var(--st-muted);font-size:12px;padding:12px 0;">正在加载本地图库...</div>`;
         }
         if (allItems.length === 0) {
+          const hasRoots = Array.isArray(state.galleryRoots) && state.galleryRoots.length > 0;
           return `<div style="color:var(--st-muted);font-size:12px;padding:18px 8px;text-align:center;line-height:1.6;">
-            <div>未配置本地图库目录（可在 config.json 中添加 galleryRoots）</div>
-            <div style="margin-top:10px;"><button class="btn primary" data-act="import-file">导入本地图生成主题</button></div>
+            <div>${hasRoots ? '当前壁纸目录中未扫描到图片（支持 PNG / JPG / WebP）' : '尚未挂载本地壁纸目录，点击下方一键选择文件夹'}</div>
+            <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn primary" data-act="add-gallery-root" ${state.addingFolder ? 'disabled' : ''}>+ 添加壁纸文件夹</button>
+              <button class="btn" data-act="import-file" ${importingFile ? 'disabled' : ''}>导入单张图</button>
+            </div>
           </div>`;
         }
         return `<div style="color:var(--st-muted);font-size:12px;padding:16px 8px;text-align:center;">未匹配到相关作品</div>`;
@@ -1381,7 +1452,7 @@
       <div class="gallery-grid">
         ${filteredGallery
           .map((item) => {
-            const isPort = item.orientation === 'portrait' || item.category === 'portraits';
+            const isPort = isPortraitItem(item);
             const tier = item.resolutionTier || '';
             const subParts = [
               item.series,
@@ -1454,9 +1525,9 @@
         groupMap.set(item.group, item.groupLabel || item.group);
       }
     }
-    const groups = [['all', '全部角色'], ...groupMap.entries()];
-    const wallCount = state.galleryItems.filter((i) => i.category !== 'portraits').length;
-    const portCount = state.galleryItems.filter((i) => i.category === 'portraits').length;
+    const groups = [['all', '全部目录'], ...groupMap.entries()];
+    const wallCount = state.galleryItems.filter((i) => !isPortraitItem(i)).length;
+    const portCount = state.galleryItems.filter((i) => isPortraitItem(i)).length;
 
     root.innerHTML = `
       <div class="corner-dock ${showDock ? '' : 'hidden'}" data-testid="codex-dream-studio-dock">
@@ -1584,6 +1655,28 @@
             </div>
           `
               : `
+            <div class="gallery-actions">
+              <button class="btn" data-act="add-gallery-root" ${state.addingFolder ? 'disabled' : ''}>${state.addingFolder ? '选择文件夹...' : '+ 添加壁纸文件夹'}</button>
+              <button class="btn" data-act="import-file" ${importingFile ? 'disabled' : ''}>${importingFile ? '正在导入...' : '导入单张图'}</button>
+            </div>
+            ${
+              state.galleryRoots.length > 0
+                ? `
+              <div class="folder-chips" data-role="gallery-folder-chips">
+                ${state.galleryRoots
+                  .map(
+                    (r) => `
+                  <span class="folder-chip" title="${escapeHtml(r)}">
+                    <span class="folder-chip-name">${escapeHtml(formatFolderChipLabel(r))}</span>
+                    <button class="folder-chip-rm" data-act="remove-gallery-root" data-path="${escapeHtml(r)}" title="移除此目录（不删除本地文件）" aria-label="移除目录">&times;</button>
+                  </span>
+                `,
+                  )
+                  .join('')}
+              </div>
+            `
+                : ''
+            }
             <input class="search-input" type="search" placeholder="搜索文件名 / 分类 / 关键词（如：4K、暗夜）..." value="${escapeHtml(state.galleryQuery)}" data-role="gallery-search" />
             <div class="seg">
               <button class="seg-btn ${state.galleryCategory === 'all' ? 'active' : ''}" data-act="gallery-cat" data-val="all">全部 (${state.galleryItems.length})</button>
@@ -1762,6 +1855,45 @@
       } finally {
         importingFile = false;
         render();
+      }
+      return;
+    }
+    if (act === 'add-gallery-root') {
+      if (state.addingFolder) return;
+      state.addingFolder = true;
+      render();
+      try {
+        const res = await rpcCall('addGalleryRoot', {}, 180000);
+        if (res?.ok) {
+          if (Array.isArray(res.galleryRoots)) state.galleryRoots = res.galleryRoots;
+          state.galleryGroup = 'all';
+          state.galleryLoaded = false;
+          showToast('已添加本地壁纸文件夹');
+          void ensureGalleryLoaded(true);
+        }
+      } catch (err) {
+        showToast(`添加文件夹失败: ${err.message}`);
+      } finally {
+        state.addingFolder = false;
+        render();
+      }
+      return;
+    }
+    if (act === 'remove-gallery-root') {
+      const rootPath = target.getAttribute('data-path');
+      if (!rootPath) return;
+      try {
+        const res = await rpcCall('removeGalleryRoot', { rootPath });
+        if (res?.ok) {
+          if (Array.isArray(res.galleryRoots)) state.galleryRoots = res.galleryRoots;
+          state.galleryGroup = 'all';
+          state.selectedGalleryItem = null;
+          state.galleryLoaded = false;
+          showToast('已移除壁纸文件夹（本地文件未删）');
+          void ensureGalleryLoaded(true);
+        }
+      } catch (err) {
+        showToast(`移除失败: ${err.message}`);
       }
       return;
     }

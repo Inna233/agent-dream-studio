@@ -964,6 +964,8 @@ try {
     searchInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Claude' }));
     const sameNodeAfterIme = sr.querySelector('[data-role="gallery-search"]') === searchInput && sr.activeElement === searchInput;
     const filteredCards = sr.querySelectorAll('.gallery-card').length;
+    const hasAddFolderBtn = Boolean(sr.querySelector('[data-act="add-gallery-root"]'));
+    const folderChipCount = sr.querySelectorAll('[data-role="gallery-folder-chips"] .folder-chip').length;
     // B2. Non-matching search must render empty-state cleanly without crashing render()
     searchInput.value = '___no_such_artwork_999___';
     searchInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1004,6 +1006,8 @@ try {
       drawerStayedOpenDuringImeEsc,
       sameNodeAfterIme,
       filteredCards,
+      hasAddFolderBtn,
+      folderChipCount,
       emptySearchRendered,
       emptySearchCards,
       drawerClosedByEsc,
@@ -1016,6 +1020,7 @@ try {
   console.log('[AUDIT 7 Studio UI Interaction]', JSON.stringify({ ...studioInteractionAudit, ...studioInteractionPart2 }, null, 2));
   assert(studioInteractionPart2.switchedToGalleryOnFirstClick, 'First click on Studio button was swallowed after keyboard slider syncState!');
   assert(studioInteractionPart2.sameNodeDuringIme && studioInteractionPart2.sameNodeAfterIme, 'Gallery search destroyed <input> during Chinese IME!');
+  assert(studioInteractionPart2.hasAddFolderBtn && studioInteractionPart2.folderChipCount >= 1, 'Gallery folder manager button or chips missing!');
   assert(studioInteractionPart2.emptySearchRendered && studioInteractionPart2.emptySearchCards === 0, 'Empty-match gallery search failed to render clean empty state!');
   assert(studioInteractionPart2.drawerStayedOpenDuringImeEsc, 'Escape during IME composition closed the drawer!');
   assert(studioInteractionPart2.drawerClosedByEsc && studioInteractionPart2.hostHitsAfterDrawerEsc === 0, `Escape leaked past drawer: hits=${studioInteractionPart2.hostHitsAfterDrawerEsc}`);

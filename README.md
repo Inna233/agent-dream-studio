@@ -61,9 +61,13 @@ node .\scripts\launch-codex-dream.mjs
 
 本仓库已内置精选预设 `xiaoke-nocturne-4k-v1`。你可以随时在应用内按 `Alt+T` → **「导入本地图」** 添加任意壁纸，也可以按需开启以下两项可选增强：
 
-### 1. 配置本地壁纸画廊（可选）
+### 1. 配置本地壁纸画廊（零手改配置，面板一键选择）
 
-将对应子目录下的 `config.example.json` 复制为 `config.json`（已被 `.gitignore` 忽略），填入你的本地图片目录：
+在 Antigravity 或 Codex 内按 **`Alt+T`** → 切到 **「作品画廊」** → 点击 **「+ 添加壁纸文件夹」**，直接选中你本地任意存放壁纸的文件夹即可（支持多目录挂载与随时移除，绝不修改原图文件夹）：
+
+- 自动递归扫描所有 `PNG / JPG / WebP`，自动探测分辨率打上 `4K / 2K / 1.5K` 标签；
+- 按图片**真实宽高比**自动区分「横屏 / 竖屏」，按子文件夹自动分组筛选；
+- 也可手动将 `config.example.json` 复制为 `config.json`（已被 `.gitignore` 忽略）批量配置 `galleryRoots`：
 
 ```json
 {

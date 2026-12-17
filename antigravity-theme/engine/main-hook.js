@@ -891,8 +891,11 @@ body[data-agy-dream="active"] .theme-light {
         if (st.size < 4096 || st.size > 40 * 1024 * 1024) continue;
 
         const id = crypto.createHash('sha256').update(realKey).digest('hex').slice(0, 16);
+        const parentIsLib = path.basename(path.dirname(rootLabel)).toLowerCase() === 'library';
         const relFromLib = path.relative(path.dirname(rootLabel), real).replace(/\\/g, '/');
-        const group = path.basename(path.dirname(real)).toLowerCase();
+        const displayRelPath = parentIsLib ? `library/${relFromLib}` : path.relative(rootLabel, real).replace(/\\/g, '/');
+        const rawGroup = path.basename(path.dirname(real));
+        const group = rawGroup.toLowerCase();
         const rootBase = path.basename(rootLabel).toLowerCase();
         const category = rootBase === 'portraits' ? 'portraits' : (rootBase === 'stickers' ? 'stickers' : 'wallpapers');
         const stem = entry.name.replace(/\.[^.]+$/, '');
@@ -901,7 +904,7 @@ body[data-agy-dream="active"] .theme-light {
         const orientation = orientationFromDims(width, height, category === 'portraits');
         const resolutionTier = tierFromDims(width, height) || (/4k|3840/i.test(stem) ? '4K' : (/2560|2k/i.test(stem) ? '2K' : ''));
         const focus = Array.isArray(meta.focus) && meta.focus.length === 2 ? meta.focus : null;
-        const groupLabel = CHAR_LABELS[group] || group;
+        const groupLabel = CHAR_LABELS[group] || rawGroup;
         const title = meta.title || `${groupLabel} · ${stem.replace(/[-_]+/g, ' ')}`;
 
         if (updateGalleryIndex) {
@@ -926,8 +929,8 @@ body[data-agy-dream="active"] .theme-light {
           height,
           themeMode: meta.themeMode === 'light' ? 'light' : 'dark',
           focus,
-          relPath: `library/${relFromLib}`,
-          path: `library/${relFromLib}`,
+          relPath: displayRelPath,
+          path: displayRelPath,
           absPath: real,
           sizeMB: Number((st.size / 1048576).toFixed(2)),
           mtimeMs: Math.floor(st.mtimeMs),
@@ -1633,6 +1636,50 @@ body[data-agy-dream="active"] .theme-light {
             saveConfig(cur);
             broadcastRefresh();
             return jsonResponse({ ok: true, preset: manifest });
+          }
+
+          if (segments[1] === 'add-gallery-root') {
+            let folderPath = '';
+            if (typeof body.folderPath === 'string' && body.folderPath.trim()) {
+              folderPath = path.resolve(body.folderPath.trim());
+            } else {
+              const picked = await dialog.showOpenDialog({
+                title: '选择本地壁纸文件夹',
+                properties: ['openDirectory'],
+              });
+              if (picked.canceled || !picked.filePaths?.[0]) {
+                return jsonResponse({ ok: false, canceled: true });
+              }
+              folderPath = path.resolve(picked.filePaths[0]);
+            }
+            if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
+              return jsonResponse({ error: 'Selected folder does not exist' }, 400);
+            }
+            const cur = loadConfig();
+            const existing = Array.isArray(cur.galleryRoots) ? cur.galleryRoots : [];
+            const normTarget = folderPath.toLowerCase();
+            if (!existing.some((r) => path.resolve(String(r)).toLowerCase() === normTarget)) {
+              cur.galleryRoots = [...existing, folderPath];
+              saveConfig(cur);
+              broadcastRefresh();
+            }
+            return jsonResponse({ ok: true, added: folderPath, galleryRoots: cur.galleryRoots });
+          }
+
+          if (segments[1] === 'remove-gallery-root') {
+            const rawTarget = typeof body.rootPath === 'string' ? body.rootPath.trim() : '';
+            if (!rawTarget) {
+              return jsonResponse({ error: 'Missing rootPath' }, 400);
+            }
+            const normTarget = path.resolve(rawTarget).toLowerCase();
+            const cur = loadConfig();
+            const existing = Array.isArray(cur.galleryRoots) ? cur.galleryRoots : [];
+            cur.galleryRoots = existing.filter(
+              (r) => String(r).toLowerCase() !== rawTarget.toLowerCase() && path.resolve(String(r)).toLowerCase() !== normTarget,
+            );
+            saveConfig(cur);
+            broadcastRefresh();
+            return jsonResponse({ ok: true, galleryRoots: cur.galleryRoots });
           }
 
           if (segments[1] === 'delete-preset') {

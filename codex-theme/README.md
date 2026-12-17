@@ -55,7 +55,7 @@ node .\scripts\launch-codex-dream.mjs --attach-only
 
 ## 新增任意图片预设（两种方式）
 
-1. **应用内一键生成（推荐）**：按 `Alt+T` → 切到 **「作品画廊」** → 点击 **「导入本地图」**（或从 `config.json` 配置的 `galleryRoots` 图库点选）→ 点击 **「自动取色生成并应用主题」**（若配置了可选的 Real-ESRGAN，低分辨率图 `< 1600px` 会自动超分，再做 36-bin 平滑 HSL 自动取色并输出高清 WebP）。
+1. **应用内一键生成（推荐）**：按 `Alt+T` → 切到 **「作品画廊」** → 点击 **「+ 添加壁纸文件夹」**（一键挂载本地任意壁纸目录，自动按真实宽高比区分横屏/竖屏）或 **「导入单张图」** → 点选图片并点击 **「自动取色生成并应用主题」**（若配置了可选的 Real-ESRGAN，低分辨率图 `< 1600px` 会自动超分，再做 36-bin 平滑 HSL 自动取色并输出高清 WebP）。
 2. **命令行制作预设**：
 ```powershell
 uv run --no-project --with pillow python .\scripts\add-preset.py `

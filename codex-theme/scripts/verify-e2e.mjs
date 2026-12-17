@@ -722,6 +722,21 @@ async function runPartAChromiumHarness() {
     );
     assert.ok(galLoaded, 'Gallery cards and .thumbs/ images should hydrate');
 
+    // Verify gallery folder toolbar & folder chips render cleanly
+    const galChrome = await evalPage(`(() => {
+      const s = document.getElementById('codex-dream-studio-host').shadowRoot;
+      return {
+        hasAddBtn: Boolean(s.querySelector('[data-act="add-gallery-root"]')),
+        hasImportBtn: Boolean(s.querySelector('[data-act="import-file"]')),
+        folderChips: s.querySelectorAll('[data-role="gallery-folder-chips"] .folder-chip').length,
+        hasAllDirPill: [...s.querySelectorAll('.filter-pill')].some(el => el.textContent.includes('全部目录')),
+      };
+    })()`);
+    assert.equal(galChrome.hasAddBtn, true, 'Gallery tab must expose + 添加壁纸文件夹 button');
+    assert.equal(galChrome.hasImportBtn, true, 'Gallery tab must expose 导入单张图 button');
+    assert.ok(galChrome.folderChips >= 1, 'Configured galleryRoots must render removable folder chips');
+    assert.equal(galChrome.hasAllDirPill, true, 'Generic 全部目录 filter pill must be rendered');
+
     // Exercise filteredGallery.length === 0 branch (must NEVER throw or freeze drawer!)
     const noMatchRes = await evalPage(`(() => {
       const s = document.getElementById('codex-dream-studio-host').shadowRoot;

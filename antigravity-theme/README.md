@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 -Restart
 ```
 
 ### 3. 快速新增任意壁纸预设（两种方式）
-- **方式 A（最简单，推荐）**：在 Antigravity 内按 `Alt+T` → 切到 **「作品画廊」** 标签页 → 点击 **「导入本地图」**（或从 `config.json` 配置的 `galleryRoots` 图库点选）→ 点击 **「自动取色生成并应用主题」**，立即生效。
+- **方式 A（最简单，推荐）**：在 Antigravity 内按 `Alt+T` → 切到 **「作品画廊」** 标签页 → 点击 **「+ 添加壁纸文件夹」**（挂载你本地任意壁纸目录）或 **「导入单张图」** → 点选图片并点击 **「自动取色生成并应用主题」**，立即生效。
 - **方式 B（命令行批量制作高清 WebP 预设）**：
 ```powershell
 uv run --no-project --with pillow python .\scripts\add-preset.py `
